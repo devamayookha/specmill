@@ -5,15 +5,31 @@ analyze_repo.py - Stage 1 of the Kalibre "Coding Task Factory" pipeline.
 What it does
     Scans ANY software repository (Python gets deep analysis, other languages
     get lightweight analysis) and writes an evidence-friendly report that later
-    pipeline stages use to propose feature-development tasks:
+    pipeline stages use to propose feature-development tasks. It reports WHERE
+    in the codebase work could happen ("candidate implementation areas"); it
+    does NOT propose features, and its test links are heuristics, not coverage.
 
       * languages, size, manifests, libraries, README summary
       * test files, test framework guess, suggested test command
       * entry points and the internal import graph (fan-in / fan-out)
       * which source modules have related tests (regression safety), found by
         file name, imports AND by which public symbols a test file uses
-      * a scored list of "feature candidates" + a DIVERSE shortlist
+      * a scored list of "candidate areas" + a DIVERSE shortlist
         (one pick per area of the codebase first, so the 5 tasks differ)
+
+    Definitions used in the report
+      * test file         = a Python file pytest would collect by default
+                            (test_*.py or *_test.py, or the repo's own
+                            python_files setting); other languages use common
+                            naming conventions.
+      * test support file = any other .py file under a tests/ folder
+                            (conftest.py, helpers, typing fixtures).
+      * top-level function = a def directly in a module body; defs inside
+                            module-level if/try/with blocks are counted
+                            separately as "conditional".
+      * root manifest     = manifest at the repository root; manifests in
+                            sub-folders (e.g. examples/) are listed separately
+                            and never drive library or test-command detection.
 
 Why it fits the hackathon
       * Pure standard library -> runs anywhere, inside Docker/Harbor too.
@@ -29,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import fnmatch
 import hashlib
 import json
 import os
@@ -38,7 +55,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ANALYZER_VERSION = "0.2.0"
+ANALYZER_VERSION = "0.3.0"
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__",
@@ -71,9 +88,10 @@ ENTRY_NAMES = {
     "Main.java", "main.rs",
 }
 
-TEST_PATTERNS = [re.compile(p) for p in (
-    r"(^|/)test_[^/]*\.py$", r"[^/]*_test\.py$", r"[^/]*_test\.go$",
-    r"[^/]*\.(test|spec)\.(js|jsx|ts|tsx)$", r"(^|/)tests?/", r"(^|/)__tests__/",
+PY_TEST_DEFAULTS = ["test_*.py", "*_test.py"]
+TEST_DIR_RE = re.compile(r"(^|/)(tests?|__tests__)/")
+OTHER_TEST_PATTERNS = [re.compile(p) for p in (
+    r"[^/]*_test\.go$", r"[^/]*\.(test|spec)\.(js|jsx|ts|tsx)$",
     r"[^/]*Tests?\.java$", r"[^/]*Tests?\.cs$",
 )]
 
@@ -96,10 +114,12 @@ DEF_RE = re.compile(
 # --------------------------------------------------------------------------- #
 # File walking helpers
 # --------------------------------------------------------------------------- #
-def iter_files(root: Path):
+def iter_files(root: Path, exclude: set[Path]):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(
-            d for d in dirnames if d not in SKIP_DIRS and not d.endswith(".egg-info")
+            d for d in dirnames
+            if d not in SKIP_DIRS and not d.endswith(".egg-info")
+            and (Path(dirpath) / d).resolve() not in exclude
         )
         for name in sorted(filenames):
             p = Path(dirpath) / name
@@ -111,8 +131,32 @@ def iter_files(root: Path):
             yield p
 
 
-def is_test_file(rel: str) -> bool:
-    return any(p.search(rel) for p in TEST_PATTERNS)
+def classify_file(rel: str, lang: str, py_patterns: list[str]) -> str:
+    """Return 'test', 'test_support' or 'source' (see module docstring)."""
+    name = rel.rsplit("/", 1)[-1]
+    if lang == "Python":
+        if any(fnmatch.fnmatch(name, pat) for pat in py_patterns):
+            return "test"
+        return "test_support" if TEST_DIR_RE.search(rel) else "source"
+    if TEST_DIR_RE.search(rel) or any(p.search(rel) for p in OTHER_TEST_PATTERNS):
+        return "test"
+    return "source"
+
+
+def read_pytest_config(root: Path) -> dict | None:
+    """[tool.pytest.ini_options] from the ROOT pyproject.toml, if any."""
+    pp = root / "pyproject.toml"
+    if not pp.is_file():
+        return None
+    try:
+        import tomllib
+        data = tomllib.loads(pp.read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return None
+    opts = data.get("tool", {}).get("pytest", {}).get("ini_options")
+    if not isinstance(opts, dict):
+        return None
+    return {"testpaths": opts.get("testpaths"), "python_files": opts.get("python_files")}
 
 
 def count_loc(text: str) -> int:
@@ -165,9 +209,27 @@ def import_candidates(rel: str, node: ast.AST) -> list[str]:
     return out
 
 
+COMPOUND = tuple(
+    getattr(ast, n) for n in ("If", "Try", "TryStar", "With", "For", "While") if hasattr(ast, n)
+)
+
+
+def collect_functions(body, conditional: bool, direct: list, cond: list) -> None:
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            (cond if conditional else direct).append(node.name)
+        elif isinstance(node, COMPOUND):
+            for attr in ("body", "orelse", "finalbody"):
+                collect_functions(getattr(node, attr, []), True, direct, cond)
+            for handler in getattr(node, "handlers", []):
+                collect_functions(handler.body, True, direct, cond)
+
+
 def analyze_python(rel: str, text: str) -> dict:
     info = {
-        "classes": [], "functions": [], "has_docstring": False,
+        "classes": [], "class_count": 0, "function_count": 0,
+        "conditional_function_count": 0, "function_names_sample": [],
+        "function_names_truncated": False, "has_docstring": False,
         "main_guard": False, "parse_error": None, "_imports": [],
         "public_symbols": [],
     }
@@ -177,22 +239,30 @@ def analyze_python(rel: str, text: str) -> dict:
         info["parse_error"] = str(exc)[:120]
         return info
     info["has_docstring"] = ast.get_docstring(tree) is not None
+    classes = []
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
             methods = [
                 n for n in node.body
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
             ]
-            info["classes"].append({"name": node.name, "methods": len(methods)})
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            info["functions"].append(node.name)
+            classes.append({"name": node.name, "methods": len(methods)})
         elif is_main_guard(node):
             info["main_guard"] = True
+    direct: list[str] = []
+    cond: list[str] = []
+    collect_functions(tree.body, False, direct, cond)
+    info["class_count"] = len(classes)
+    info["function_count"] = len(direct)
+    info["conditional_function_count"] = len(cond)
+    info["classes"] = classes[:40]
+    info["function_names_sample"] = direct[:25]
+    info["function_names_truncated"] = len(direct) > 25
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             info["_imports"].extend(import_candidates(rel, node))
     info["public_symbols"] = list(dict.fromkeys(
-        n for n in [c["name"] for c in info["classes"]] + info["functions"]
+        n for n in [c["name"] for c in classes] + direct + cond
         if not n.startswith("_")
     ))
     return info
@@ -222,8 +292,8 @@ def read_package_test_script(root: Path) -> str | None:
         return None
 
 
-def suggest_test_command(root: Path, manifests: list[str], frameworks: list[str]):
-    names = {Path(m).name for m in manifests}
+def suggest_test_command(root: Path, root_manifests: list[str], frameworks: list[str]):
+    names = {Path(m).name for m in root_manifests}
     linux = None
     if "pytest" in frameworks:
         linux = "python -m pytest -q"
@@ -296,14 +366,14 @@ def git_commit(root: Path) -> str | None:
 # --------------------------------------------------------------------------- #
 def score_candidate(rec: dict) -> tuple[int, list[str]]:
     score, reasons = 0, []
-    if rec["tests"]:
+    if rec["related_test_files"]:
         score += 3
-        reasons.append(f"{len(rec['tests'])} related test file(s) (regression safety)")
-        if len(rec["tests"]) >= 3:
-            score += 1
-            reasons.append("well covered by tests")
+        reasons.append(
+            f"{len(rec['related_test_files'])} related test file(s) found by "
+            "name/import/symbol heuristics (not measured coverage)"
+        )
     else:
-        reasons.append("no related tests found")
+        reasons.append("no related test files found by heuristics")
     loc = rec["loc"]
     if 50 <= loc <= 400:
         score += 2
@@ -347,19 +417,28 @@ def diverse_shortlist(cands: list[dict], n: int) -> list[dict]:
 # --------------------------------------------------------------------------- #
 # Main analysis
 # --------------------------------------------------------------------------- #
-def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
+def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
+            exclude: set[Path] | None = None) -> dict:
+    exclude = exclude or set()
+    pytest_cfg = read_pytest_config(root)
+    py_patterns = PY_TEST_DEFAULTS
+    if pytest_cfg and pytest_cfg.get("python_files"):
+        pf = pytest_cfg["python_files"]
+        py_patterns = pf.split() if isinstance(pf, str) else list(pf)
+
     records: dict[str, dict] = {}
     py_imports: dict[str, list[str]] = {}
     lang_files: Counter = Counter()
     lang_loc: Counter = Counter()
-    manifests: list[str] = []
-    manifest_text = ""
+    root_manifests: list[str] = []
+    nested_manifests: list[str] = []
+    root_manifest_text = ""
     readme = None
     fingerprint_lines: list[str] = []
     saw_unittest = saw_pytest_import = False
     test_idents: dict[str, set] = {}
 
-    for p in iter_files(root):
+    for p in iter_files(root, exclude):
         rel = p.relative_to(root).as_posix()
         try:
             data = p.read_bytes()
@@ -373,8 +452,11 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
         if name in MANIFEST_NAMES or (
             name.startswith("requirements") and ext in (".txt", ".in")
         ):
-            manifests.append(rel)
-            manifest_text += "\n" + data.decode("utf-8", "ignore").lower()
+            if "/" not in rel:
+                root_manifests.append(rel)
+                root_manifest_text += "\n" + data.decode("utf-8", "ignore").lower()
+            else:
+                nested_manifests.append(rel)
         if readme is None and name.lower().startswith("readme"):
             readme = (rel, data.decode("utf-8", "ignore"))
 
@@ -385,22 +467,29 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
         loc = count_loc(text)
         lang_files[lang] += 1
         lang_loc[lang] += loc
+        kind = classify_file(rel, lang, py_patterns)
         rec = {
-            "path": rel, "language": lang, "loc": loc,
-            "is_test": is_test_file(rel), "group": group_of(rel),
+            "path": rel, "language": lang, "loc": loc, "kind": kind,
+            "is_test": kind == "test", "is_test_support": kind == "test_support",
+            "group": group_of(rel),
             "definitions": len(DEF_RE.findall(text)),
-            "classes": [], "functions": [], "has_docstring": False,
-            "main_guard": False, "parse_error": None,
-            "public_symbols": [], "fan_in": 0, "fan_out": 0, "tests": [],
+            "classes": [], "class_count": 0, "function_count": 0,
+            "conditional_function_count": 0, "function_names_sample": [],
+            "function_names_truncated": False, "has_docstring": False,
+            "main_guard": False, "parse_error": None, "public_symbols": [],
+            "fan_in": 0, "fan_out": 0,
+            "related_test_files": [], "related_test_evidence": {},
         }
         if lang == "Python":
             info = analyze_python(rel, text)
             py_imports[rel] = info.pop("_imports")
             rec.update(info)
-            rec["functions"] = rec["functions"][:25]
             rec["public_symbols"] = rec["public_symbols"][:40]
-            rec["definitions"] = len(info["classes"]) + len(info["functions"])
-            if rec["is_test"]:
+            rec["definitions"] = (
+                info["class_count"] + info["function_count"]
+                + info["conditional_function_count"]
+            )
+            if kind == "test":
                 test_idents[rel] = set(IDENT_RE.findall(text))
                 saw_unittest |= "import unittest" in text or "from unittest" in text
                 saw_pytest_import |= "import pytest" in text or "from pytest" in text
@@ -428,68 +517,80 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
     for src, target in sorted(edges):
         if records[src]["is_test"]:
             covered_by[target].add(src)
-        elif not records[target]["is_test"]:
+        elif records[src]["is_test_support"] or records[target]["is_test"] \
+                or records[target]["is_test_support"]:
+            continue
+        else:
             records[target]["fan_in"] += 1
             records[src]["fan_out"] += 1
 
-    # ---- test mapping: file name + imports + public symbols used by the test ----
+    # ---- related test files: file name + imports + public symbols used by the test ----
     stem_map: dict[str, list[str]] = defaultdict(list)
     for rel, rec in records.items():
         if rec["is_test"]:
             stem_map[test_stem(rel)].append(rel)
     symbol_index = build_symbol_index(records)
-    evidence: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    sym_strength: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for trel, idents in test_idents.items():
         hits: dict[str, list[str]] = defaultdict(list)
-        for name in idents:
-            owner = symbol_index.get(name)
+        for ident in idents:
+            owner = symbol_index.get(ident)
             if owner:
-                hits[owner].append(name)
+                hits[owner].append(ident)
         for owner, names in hits.items():
-            strength = len(names)
-            if strength >= 2 or any(n[0].isupper() for n in names):
-                evidence[owner][trel] += strength
+            if len(names) >= 2 or any(n[0].isupper() for n in names):
+                sym_strength[owner][trel] += len(names)
     for rel, rec in records.items():
-        if rec["is_test"]:
+        if rec["is_test"] or rec["is_test_support"]:
             continue
-        ev: dict[str, int] = defaultdict(int)
-        for t in covered_by.get(rel, set()):
-            ev[t] += 1
-        for t in stem_map.get(Path(rel).stem.lstrip("_").lower(), []):
-            ev[t] += 99
-        for t, n in evidence.get(rel, {}).items():
-            ev[t] += n
-        if Path(rel).name == "__init__.py":
-            ev = defaultdict(int)  # re-export module: tests of 'import pkg' are not specific
-        ranked = sorted(ev, key=lambda t: (-ev[t], t))[:8]
-        rec["tests"] = ranked
+        weight: dict[str, int] = defaultdict(int)
+        kinds: dict[str, set] = defaultdict(set)
+        if Path(rel).name != "__init__.py":  # re-export module: 'import pkg' is not specific
+            for t in covered_by.get(rel, set()):
+                weight[t] += 1
+                kinds[t].add("import")
+            for t in stem_map.get(Path(rel).stem.lstrip("_").lower(), []):
+                weight[t] += 99
+                kinds[t].add("name")
+            for t, n in sym_strength.get(rel, {}).items():
+                weight[t] += n
+                kinds[t].add(f"symbols:{n}")
+        ranked = sorted(weight, key=lambda t: (-weight[t], t))[:8]
+        rec["related_test_files"] = ranked
+        rec["related_test_evidence"] = {t: sorted(kinds[t]) for t in ranked}
 
-    sources = [r for r in records.values() if not r["is_test"]]
-    tests = [r for r in records.values() if r["is_test"]]
+    sources = [r for r in records.values() if r["kind"] == "source"]
+    tests = [r for r in records.values() if r["kind"] == "test"]
+    support = [r for r in records.values() if r["kind"] == "test_support"]
+    library = [
+        r for r in sources
+        if not (set(r["path"].split("/")[:-1]) & CANDIDATE_EXCLUDE_PARTS)
+    ]
 
-    # ---- frameworks / libraries / test command ----
+    # ---- frameworks / libraries / test command (ROOT manifests only) ----
     frameworks = []
     if (
-        "pytest" in manifest_text or saw_pytest_import
-        or any(Path(m).name == "pytest.ini" for m in manifests)
+        "pytest" in root_manifest_text or saw_pytest_import
+        or "pytest.ini" in root_manifests
     ):
         frameworks.append("pytest")
     if saw_unittest and "pytest" not in frameworks:
         frameworks.append("unittest")
-    if "jest" in manifest_text:
+    if "jest" in root_manifest_text:
         frameworks.append("jest")
-    libs = sorted(
-        {lib for lib in KNOWN_LIBS if re.search(rf"\b{re.escape(lib)}\b", manifest_text)}
-    )
-    cmd_linux, cmd_windows = suggest_test_command(root, manifests, frameworks)
+    own_name = root.resolve().name.lower()  # a project is not its own dependency
+    libs = sorted({
+        lib for lib in KNOWN_LIBS
+        if lib != own_name and re.search(rf"\b{re.escape(lib)}\b", root_manifest_text)
+    })
+    cmd_linux, cmd_windows = suggest_test_command(root, root_manifests, frameworks)
 
-    # ---- entry points ----
     entries = sorted(
         r["path"] for r in sources
         if Path(r["path"]).name in ENTRY_NAMES or r["main_guard"]
     )
 
-    # ---- feature candidates ----
+    # ---- candidate implementation areas ----
     cands = []
     for rec in sources:
         parts = set(rec["path"].split("/")[:-1])
@@ -504,8 +605,9 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
         cands.append({
             "path": rec["path"], "group": rec["group"], "language": rec["language"],
             "loc": rec["loc"], "score": score, "fan_in": rec["fan_in"],
-            "related_tests": rec["tests"], "reasons": reasons,
-            "public_symbols": rec["public_symbols"][:12],
+            "related_test_files": rec["related_test_files"],
+            "related_test_evidence": rec["related_test_evidence"],
+            "reasons": reasons, "public_symbols": rec["public_symbols"][:12],
         })
     few_dirs = len({c["group"] for c in cands}) < max(3, top_n // 2)
     for c in cands:
@@ -519,34 +621,55 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
     if readme:
         readme_info = {"path": readme[0], **clean_readme(readme[1])}
 
+    no_tests = sorted(
+        r["path"] for r in library if not r["related_test_files"] and r["loc"] >= min_loc
+    )
     return {
         "analyzer_version": ANALYZER_VERSION,
+        "scope_note": (
+            "candidate_areas are heuristic suggestions of WHERE work could happen, "
+            "not feature proposals. related_test_files are heuristic links "
+            "(name/import/symbol), not measured coverage."
+        ),
         "repo": {
             "name": root.resolve().name,
             "git_commit": git_commit(root),
             "fingerprint_sha256": fingerprint,
         },
         "overview": {
-            "source_files": len(sources), "test_files": len(tests),
+            "source_files": len(sources),
+            "library_source_files": len(library),
+            "test_files": len(tests),
+            "test_support_files": len(support),
             "total_loc": sum(lang_loc.values()), "primary_language": primary,
+            "python_library_totals": {
+                "classes": sum(r["class_count"] for r in library),
+                "top_level_functions": sum(r["function_count"] for r in library),
+                "conditional_functions": sum(r["conditional_function_count"] for r in library),
+            },
             "languages": {
-                k: {"files": lang_files[k], "loc": lang_loc[k]}
+                k: {"files_incl_tests": lang_files[k], "loc": lang_loc[k]}
                 for k in sorted(lang_files)
             },
         },
         "readme": readme_info,
-        "manifests": sorted(manifests),
-        "libraries_detected": libs,
+        "manifests": {"root": sorted(root_manifests), "nested": sorted(nested_manifests)},
+        "libraries_detected_from_root_manifests": libs,
         "tests": {
+            "definition": (
+                "test file = Python file matching pytest python_files "
+                f"{py_patterns}; test support file = other .py under a tests/ folder"
+            ),
+            "pytest_config": pytest_cfg,
             "frameworks_guess": frameworks,
             "test_command_linux": cmd_linux,
             "test_command_windows": cmd_windows,
-            "test_files": sorted(r["path"] for r in tests)[:100],
-            "sources_without_tests": sorted(
-                r["path"] for r in sources
-                if not r["tests"] and r["loc"] >= min_loc
-                and not (set(r["path"].split("/")[:-1]) & CANDIDATE_EXCLUDE_PARTS)
-            )[:50],
+            "test_file_count": len(tests),
+            "test_support_file_count": len(support),
+            "test_files": sorted(r["path"] for r in tests)[:300],
+            "test_support_files": sorted(r["path"] for r in support)[:300],
+            "library_sources_without_related_tests_count": len(no_tests),
+            "library_sources_without_related_tests": no_tests[:100],
         },
         "entry_points": entries,
         "most_depended_on": [
@@ -555,8 +678,8 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
             if r["fan_in"] > 0
         ],
         "modules": sorted(sources, key=lambda r: r["path"]),
-        "feature_candidates": cands[:40],
-        "diverse_shortlist": shortlist,
+        "candidate_areas": cands[:40],
+        "diverse_area_shortlist": shortlist,
     }
 
 
@@ -565,44 +688,81 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int) -> dict:
 # --------------------------------------------------------------------------- #
 def markdown_report(s: dict) -> str:
     o, t = s["overview"], s["tests"]
+    tot = o["python_library_totals"]
     L = [f"# Repo analysis: {s['repo']['name']}", ""]
     L += [
+        f"> {s['scope_note']}", "",
         f"- Analyzer version: {s['analyzer_version']}",
         f"- Git commit: {s['repo']['git_commit'] or 'n/a'}",
-        f"- Fingerprint: `{s['repo']['fingerprint_sha256'][:16]}...`",
+        f"- Fingerprint: `{s['repo']['fingerprint_sha256']}`",
         f"- Primary language: {o['primary_language']}",
-        f"- Source files: {o['source_files']} | Test files: {o['test_files']} "
+        f"- Source files: {o['source_files']} (library: {o['library_source_files']}) "
+        f"| Test files: {o['test_files']} | Test support files: {o['test_support_files']} "
         f"| Total LOC: {o['total_loc']}",
-        f"- Libraries detected: {', '.join(s['libraries_detected']) or 'none'}",
+        f"- Python library totals: {tot['classes']} classes, "
+        f"{tot['top_level_functions']} top-level functions, "
+        f"{tot['conditional_functions']} conditional (module-level if/try) functions",
+        f"- Root manifests: {', '.join(s['manifests']['root']) or 'none'} "
+        f"(nested manifests ignored: {len(s['manifests']['nested'])})",
+        f"- Libraries (root manifests only): "
+        f"{', '.join(s['libraries_detected_from_root_manifests']) or 'none'}",
         f"- Test frameworks: {', '.join(t['frameworks_guess']) or 'unknown'}",
         f"- Suggested test command (Linux/Docker): `{t['test_command_linux']}`",
         f"- Suggested test command (Windows): `{t['test_command_windows']}`", "",
+        "## Definitions", f"- {t['definition']}", "",
     ]
     if s["readme"]:
         L += ["## README", f"**{s['readme']['title']}**", "", s["readme"]["excerpt"], ""]
     L += ["## Languages", "| Language | Files (incl. tests) | LOC |", "|---|---|---|"]
     for lang, v in o["languages"].items():
-        L.append(f"| {lang} | {v['files']} | {v['loc']} |")
+        L.append(f"| {lang} | {v['files_incl_tests']} | {v['loc']} |")
     L += ["", "## Entry points"] + [f"- `{e}`" for e in s["entry_points"]]
     if not s["entry_points"]:
         L.append("- none detected")
     L += ["", "## Most depended-on modules"]
-    L += [f"- `{m['path']}` (used by {m['fan_in']})" for m in s["most_depended_on"]]
+    L += [f"- `{m['path']}` (imported by {m['fan_in']})" for m in s["most_depended_on"]]
     if not s["most_depended_on"]:
         L.append("- none detected")
-    L += ["", "## Diverse feature shortlist (one area at a time)",
-          "| # | File | Area | LOC | Score | Related tests (best first) |", "|---|---|---|---|---|---|"]
-    for i, c in enumerate(s["diverse_shortlist"], 1):
-        tests = ", ".join(c["related_tests"][:4]) or "none"
+    L += ["", "## Candidate implementation areas (diverse by file area)",
+          "| # | File | Area | LOC | Score | Related test files (heuristic, best first) |",
+          "|---|---|---|---|---|---|"]
+    for i, c in enumerate(s["diverse_area_shortlist"], 1):
+        tests = ", ".join(c["related_test_files"][:4]) or "none"
         L.append(f"| {i} | `{c['path']}` | {c['area']} | {c['loc']} | {c['score']} | {tests} |")
-    L += ["", "## Why these were picked"]
-    for c in s["diverse_shortlist"]:
+    L += ["", "## Why these areas ranked this way"]
+    for c in s["diverse_area_shortlist"]:
         L.append(f"- `{c['path']}`: " + "; ".join(c["reasons"]))
         if c["public_symbols"]:
             L.append("  - public symbols: " + ", ".join(c["public_symbols"]))
-    L += ["", "## Source files with no related tests (first 50)"]
-    L += [f"- `{p}`" for p in t["sources_without_tests"]] or ["- none"]
+    L += ["", f"## Library files with no related test files found "
+              f"({t['library_sources_without_related_tests_count']})"]
+    L += [f"- `{p}`" for p in t["library_sources_without_related_tests"]] or ["- none"]
     return "\n".join(L) + "\n"
+
+
+def run_analysis(root: Path, out: Path, top_n: int = 8, min_loc: int = 30,
+                 max_loc: int = 5000) -> dict:
+    """Analyze `root`, write JSON + Markdown into `out`, return the summary.
+
+    If `out` lives inside the repository, it is excluded from the scan and the
+    fingerprint, so generated reports can never change the repo fingerprint.
+    """
+    root_resolved, out_resolved = root.resolve(), out.resolve()
+    if out_resolved == root_resolved:
+        raise ValueError("output folder must not be the repository root")
+    exclude: set[Path] = set()
+    if root_resolved in out_resolved.parents:
+        exclude.add(out_resolved)
+    summary = analyze(root, min_loc, max_loc, top_n, exclude)
+    out.mkdir(parents=True, exist_ok=True)
+    # newline="\n" keeps the bytes identical on Windows and Linux (no CRLF translation)
+    for name, content in (
+        ("repo_analysis.json", json.dumps(summary, indent=2, sort_keys=True)),
+        ("repo_analysis.md", markdown_report(summary)),
+    ):
+        with open(out / name, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(content)
+    return summary
 
 
 def main() -> int:
@@ -618,23 +778,22 @@ def main() -> int:
     if not root.is_dir():
         print(f"ERROR: '{args.repo}' is not a folder", file=sys.stderr)
         return 1
-
-    summary = analyze(root, args.min_loc, args.max_loc, args.top)
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "repo_analysis.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8"
-    )
-    (out / "repo_analysis.md").write_text(markdown_report(summary), encoding="utf-8")
+    try:
+        summary = run_analysis(root, Path(args.out), args.top, args.min_loc, args.max_loc)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
     o = summary["overview"]
     print(f"Repo: {summary['repo']['name']}  ({o['primary_language']})")
-    print(f"Source files: {o['source_files']}  Test files: {o['test_files']}  LOC: {o['total_loc']}")
+    print(f"Source files: {o['source_files']}  Test files: {o['test_files']}  "
+          f"Test support files: {o['test_support_files']}  LOC: {o['total_loc']}")
     print(f"Test command: {summary['tests']['test_command_windows']}")
-    print("Diverse shortlist:")
-    for i, c in enumerate(summary["diverse_shortlist"], 1):
+    print("Candidate implementation areas (diverse):")
+    for i, c in enumerate(summary["diverse_area_shortlist"], 1):
         print(f"  {i}. {c['path']}  [area={c['area']}, score={c['score']}]")
-    print(f"Saved: {out / 'repo_analysis.json'} and {out / 'repo_analysis.md'}")
+    print(f"Saved: {Path(args.out) / 'repo_analysis.json'} and "
+          f"{Path(args.out) / 'repo_analysis.md'}")
     return 0
 
 

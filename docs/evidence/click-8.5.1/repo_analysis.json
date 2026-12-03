@@ -1,6 +1,41 @@
 {
-  "analyzer_version": "0.2.0",
-  "diverse_shortlist": [
+  "analyzer_version": "0.3.0",
+  "candidate_areas": [
+    {
+      "area": "click/formatting",
+      "fan_in": 3,
+      "group": "click",
+      "language": "Python",
+      "loc": 264,
+      "path": "src/click/formatting.py",
+      "public_symbols": [
+        "HelpFormatter",
+        "measure_table",
+        "iter_rows",
+        "wrap_text",
+        "join_options"
+      ],
+      "reasons": [
+        "2 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "good size (264 LOC)",
+        "used by 3 other module(s)",
+        "5 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_custom_classes.py": [
+          "symbols:1"
+        ],
+        "tests/test_formatting.py": [
+          "name",
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_formatting.py",
+        "tests/test_custom_classes.py"
+      ],
+      "score": 8
+    },
     {
       "area": "click/decorators",
       "fan_in": 2,
@@ -23,13 +58,39 @@
         "custom_version_option"
       ],
       "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 482 LOC",
         "used by 2 other module(s)",
         "22 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:5"
+        ],
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:4"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:8"
+        ],
+        "tests/test_defaults.py": [
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "symbols:5"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_context.py",
         "tests/test_basic.py",
         "tests/test_arguments.py",
@@ -39,7 +100,7 @@
         "tests/test_defaults.py",
         "tests/test_testing.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
       "area": "click/exceptions",
@@ -63,13 +124,40 @@
         "Exit"
       ],
       "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "good size (287 LOC)",
         "central module used by 7 (high impact; needs careful regression tests)",
         "14 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_abort_interrupt.py": [
+          "symbols:3"
+        ],
+        "tests/test_arguments.py": [
+          "symbols:2"
+        ],
+        "tests/test_exceptions/test_FileError.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_types/test_File.py": [
+          "symbols:1"
+        ],
+        "tests/test_types/test_FloatRange.py": [
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
         "tests/test_abort_interrupt.py",
         "tests/test_arguments.py",
@@ -79,33 +167,36 @@
         "tests/test_types/test_File.py",
         "tests/test_types/test_FloatRange.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
-      "area": "click/formatting",
+      "area": "click/parser",
       "fan_in": 3,
       "group": "click",
       "language": "Python",
-      "loc": 264,
-      "path": "src/click/formatting.py",
-      "public_symbols": [
-        "HelpFormatter",
-        "measure_table",
-        "iter_rows",
-        "wrap_text",
-        "join_options"
-      ],
+      "loc": 447,
+      "path": "src/click/parser.py",
+      "public_symbols": [],
       "reasons": [
-        "2 related test file(s) (regression safety)",
-        "good size (264 LOC)",
+        "2 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 447 LOC",
         "used by 3 other module(s)",
-        "5 definitions to build on"
+        "8 definitions to build on"
       ],
-      "related_tests": [
-        "tests/test_formatting.py",
-        "tests/test_custom_classes.py"
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import",
+          "name"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_parser.py",
+        "tests/test_deprecations.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
       "area": "click/shell_completion",
@@ -127,18 +218,30 @@
         "split_arg_string"
       ],
       "reasons": [
-        "3 related test file(s) (regression safety)",
-        "well covered by tests",
+        "3 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 637 LOC",
         "used by 4 other module(s)",
         "20 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "name",
+          "symbols:8"
+        ]
+      },
+      "related_test_files": [
         "tests/test_shell_completion.py",
         "tests/test_deprecations.py",
         "tests/test_parser.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
       "area": "click/termui",
@@ -162,13 +265,36 @@
         "launch"
       ],
       "reasons": [
-        "7 related test file(s) (regression safety)",
-        "well covered by tests",
+        "7 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 842 LOC",
         "used by 3 other module(s)",
         "27 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "name",
+          "symbols:6"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ],
+        "tests/test_utils/test_confirm.py": [
+          "symbols:2"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_style.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
         "tests/test_testing.py",
         "tests/test_utils/test_echo.py",
@@ -177,7 +303,7 @@
         "tests/test_utils/test_confirm.py",
         "tests/test_utils/test_style.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
       "area": "click/types",
@@ -201,13 +327,40 @@
         "FloatParamType"
       ],
       "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 1146 LOC",
         "used by 3 other module(s)",
         "30 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:4"
+        ],
+        "tests/test_basic.py": [
+          "symbols:4"
+        ],
+        "tests/test_commands.py": [
+          "symbols:2"
+        ],
+        "tests/test_info_dict.py": [
+          "import",
+          "symbols:9"
+        ],
+        "tests/test_options.py": [
+          "symbols:6"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:5"
+        ],
+        "tests/test_types/test_convert_type.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_info_dict.py",
         "tests/test_options.py",
         "tests/test_termui.py",
@@ -215,9 +368,9 @@
         "tests/test_basic.py",
         "tests/test_shell_completion.py",
         "tests/test_types/test_convert_type.py",
-        "tests/typing/typing_path.py"
+        "tests/test_commands.py"
       ],
-      "score": 8
+      "score": 7
     },
     {
       "area": "click/core",
@@ -240,13 +393,42 @@
         "iter_params_for_processing"
       ],
       "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 3148 LOC",
         "central module used by 8 (high impact; needs careful regression tests)",
         "21 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:5"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:6"
+        ],
+        "tests/test_defaults.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_deprecations.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_info_dict.py": [
+          "symbols:6"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_context.py",
         "tests/test_basic.py",
         "tests/test_info_dict.py",
@@ -256,27 +438,7 @@
         "tests/test_options.py",
         "tests/test_shell_completion.py"
       ],
-      "score": 7
-    },
-    {
-      "area": "click/parser",
-      "fan_in": 3,
-      "group": "click",
-      "language": "Python",
-      "loc": 447,
-      "path": "src/click/parser.py",
-      "public_symbols": [],
-      "reasons": [
-        "2 related test file(s) (regression safety)",
-        "size 447 LOC",
-        "used by 3 other module(s)",
-        "8 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_parser.py",
-        "tests/test_deprecations.py"
-      ],
-      "score": 7
+      "score": 6
     },
     {
       "area": "click/testing",
@@ -294,21 +456,40 @@
         "make_input_stream"
       ],
       "reasons": [
-        "6 related test file(s) (regression safety)",
-        "well covered by tests",
+        "5 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 654 LOC",
         "leaf module (low risk to extend)",
         "9 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_context.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_stream_lifecycle.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:1"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "name",
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_testing.py",
         "tests/test_stream_lifecycle.py",
         "tests/test_options.py",
-        "tests/conftest.py",
         "tests/test_context.py",
         "tests/test_termui.py"
       ],
-      "score": 7
+      "score": 6
     },
     {
       "area": "click/utils",
@@ -325,424 +506,32 @@
         "get_app_dir"
       ],
       "reasons": [
-        "4 related test file(s) (regression safety)",
-        "well covered by tests",
+        "4 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 534 LOC",
         "central module used by 9 (high impact; needs careful regression tests)",
         "16 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_testing.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_utils/test_open_file.py",
         "tests/test_deprecations.py",
         "tests/test_testing.py",
         "tests/test_utils/test_echo.py"
       ],
-      "score": 7
-    },
-    {
-      "area": "click/compat",
-      "fan_in": 9,
-      "group": "click",
-      "language": "Python",
-      "loc": 472,
-      "path": "src/click/_compat.py",
-      "public_symbols": [
-        "is_ascii_encoding",
-        "get_best_encoding",
-        "get_binary_stdin",
-        "get_binary_stdout",
-        "get_binary_stderr",
-        "get_text_stdin",
-        "get_text_stdout",
-        "get_text_stderr",
-        "open_stream",
-        "strip_ansi",
-        "should_strip_ansi",
-        "term_len"
-      ],
-      "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 472 LOC",
-        "central module used by 9 (high impact; needs careful regression tests)",
-        "private helper module (unlikely public feature target)",
-        "30 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_compat.py",
-        "tests/test_formatting.py",
-        "tests/test_imports.py",
-        "tests/test_termui.py",
-        "tests/test_utils/test_echo.py",
-        "tests/test_utils/test_echo_via_pager.py",
-        "tests/test_utils/test_open_file.py",
-        "tests/test_utils/test_prompt.py"
-      ],
-      "score": 5
-    },
-    {
-      "area": "click/textwrap",
-      "fan_in": 1,
-      "group": "click",
-      "language": "Python",
-      "loc": 154,
-      "path": "src/click/_textwrap.py",
-      "public_symbols": [
-        "TextWrapper"
-      ],
-      "reasons": [
-        "1 related test file(s) (regression safety)",
-        "good size (154 LOC)",
-        "used by 1 other module(s)",
-        "private helper module (unlikely public feature target)"
-      ],
-      "related_tests": [
-        "tests/test_compat.py"
-      ],
-      "score": 5
-    }
-  ],
-  "entry_points": [
-    "examples/complex/complex/cli.py"
-  ],
-  "feature_candidates": [
-    {
-      "area": "click/decorators",
-      "fan_in": 2,
-      "group": "click",
-      "language": "Python",
-      "loc": 482,
-      "path": "src/click/decorators.py",
-      "public_symbols": [
-        "pass_context",
-        "pass_obj",
-        "make_pass_decorator",
-        "pass_meta_key",
-        "command",
-        "group",
-        "argument",
-        "option",
-        "confirmation_option",
-        "password_option",
-        "version_option",
-        "custom_version_option"
-      ],
-      "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 482 LOC",
-        "used by 2 other module(s)",
-        "22 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_context.py",
-        "tests/test_basic.py",
-        "tests/test_arguments.py",
-        "tests/test_formatting.py",
-        "tests/test_options.py",
-        "tests/test_commands.py",
-        "tests/test_defaults.py",
-        "tests/test_testing.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/exceptions",
-      "fan_in": 7,
-      "group": "click",
-      "language": "Python",
-      "loc": 287,
-      "path": "src/click/exceptions.py",
-      "public_symbols": [
-        "ClickException",
-        "UsageError",
-        "BadParameter",
-        "MissingParameter",
-        "NoSuchOption",
-        "NoSuchCommand",
-        "BadOptionUsage",
-        "BadArgumentUsage",
-        "NoArgsIsHelpError",
-        "FileError",
-        "Abort",
-        "Exit"
-      ],
-      "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
-        "good size (287 LOC)",
-        "central module used by 7 (high impact; needs careful regression tests)",
-        "14 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_termui.py",
-        "tests/test_abort_interrupt.py",
-        "tests/test_arguments.py",
-        "tests/test_options.py",
-        "tests/test_testing.py",
-        "tests/test_exceptions/test_FileError.py",
-        "tests/test_types/test_File.py",
-        "tests/test_types/test_FloatRange.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/formatting",
-      "fan_in": 3,
-      "group": "click",
-      "language": "Python",
-      "loc": 264,
-      "path": "src/click/formatting.py",
-      "public_symbols": [
-        "HelpFormatter",
-        "measure_table",
-        "iter_rows",
-        "wrap_text",
-        "join_options"
-      ],
-      "reasons": [
-        "2 related test file(s) (regression safety)",
-        "good size (264 LOC)",
-        "used by 3 other module(s)",
-        "5 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_formatting.py",
-        "tests/test_custom_classes.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/shell_completion",
-      "fan_in": 4,
-      "group": "click",
-      "language": "Python",
-      "loc": 637,
-      "path": "src/click/shell_completion.py",
-      "public_symbols": [
-        "CompletionItem",
-        "ShellComplete",
-        "BashComplete",
-        "ZshComplete",
-        "FishComplete",
-        "PowerShellComplete",
-        "shell_complete",
-        "add_completion_class",
-        "get_completion_class",
-        "split_arg_string"
-      ],
-      "reasons": [
-        "3 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 637 LOC",
-        "used by 4 other module(s)",
-        "20 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_shell_completion.py",
-        "tests/test_deprecations.py",
-        "tests/test_parser.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/termui",
-      "fan_in": 3,
-      "group": "click",
-      "language": "Python",
-      "loc": 842,
-      "path": "src/click/termui.py",
-      "public_symbols": [
-        "hidden_prompt_func",
-        "prompt",
-        "confirm",
-        "get_pager_file",
-        "echo_via_pager",
-        "progressbar",
-        "clear",
-        "style",
-        "unstyle",
-        "secho",
-        "edit",
-        "launch"
-      ],
-      "reasons": [
-        "7 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 842 LOC",
-        "used by 3 other module(s)",
-        "27 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_termui.py",
-        "tests/test_testing.py",
-        "tests/test_utils/test_echo.py",
-        "tests/test_utils/test_prompt.py",
-        "tests/test_options.py",
-        "tests/test_utils/test_confirm.py",
-        "tests/test_utils/test_style.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/types",
-      "fan_in": 3,
-      "group": "click",
-      "language": "Python",
-      "loc": 1146,
-      "path": "src/click/types.py",
-      "public_symbols": [
-        "ParamTypeInfoDict",
-        "ParamType",
-        "CompositeParamType",
-        "FuncParamType",
-        "UnprocessedParamType",
-        "StringParamType",
-        "Choice",
-        "DateTimeInfoDict",
-        "DateTime",
-        "IntParamType",
-        "IntRange",
-        "FloatParamType"
-      ],
-      "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 1146 LOC",
-        "used by 3 other module(s)",
-        "30 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_info_dict.py",
-        "tests/test_options.py",
-        "tests/test_termui.py",
-        "tests/test_arguments.py",
-        "tests/test_basic.py",
-        "tests/test_shell_completion.py",
-        "tests/test_types/test_convert_type.py",
-        "tests/typing/typing_path.py"
-      ],
-      "score": 8
-    },
-    {
-      "area": "click/core",
-      "fan_in": 8,
-      "group": "click",
-      "language": "Python",
-      "loc": 3148,
-      "path": "src/click/core.py",
-      "public_symbols": [
-        "ParameterSource",
-        "Context",
-        "Command",
-        "Group",
-        "CommandCollection",
-        "Parameter",
-        "Option",
-        "Argument",
-        "batch",
-        "augment_usage_errors",
-        "iter_params_for_processing"
-      ],
-      "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 3148 LOC",
-        "central module used by 8 (high impact; needs careful regression tests)",
-        "21 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_context.py",
-        "tests/test_basic.py",
-        "tests/test_info_dict.py",
-        "tests/test_commands.py",
-        "tests/test_defaults.py",
-        "tests/test_deprecations.py",
-        "tests/test_options.py",
-        "tests/test_shell_completion.py"
-      ],
-      "score": 7
-    },
-    {
-      "area": "click/parser",
-      "fan_in": 3,
-      "group": "click",
-      "language": "Python",
-      "loc": 447,
-      "path": "src/click/parser.py",
-      "public_symbols": [],
-      "reasons": [
-        "2 related test file(s) (regression safety)",
-        "size 447 LOC",
-        "used by 3 other module(s)",
-        "8 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_parser.py",
-        "tests/test_deprecations.py"
-      ],
-      "score": 7
-    },
-    {
-      "area": "click/testing",
-      "fan_in": 0,
-      "group": "click",
-      "language": "Python",
-      "loc": 654,
-      "path": "src/click/testing.py",
-      "public_symbols": [
-        "EchoingStdin",
-        "BytesIOCopy",
-        "StreamMixer",
-        "Result",
-        "CliRunner",
-        "make_input_stream"
-      ],
-      "reasons": [
-        "6 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 654 LOC",
-        "leaf module (low risk to extend)",
-        "9 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_testing.py",
-        "tests/test_stream_lifecycle.py",
-        "tests/test_options.py",
-        "tests/conftest.py",
-        "tests/test_context.py",
-        "tests/test_termui.py"
-      ],
-      "score": 7
-    },
-    {
-      "area": "click/utils",
-      "fan_in": 9,
-      "group": "click",
-      "language": "Python",
-      "loc": 534,
-      "path": "src/click/utils.py",
-      "public_symbols": [
-        "make_str",
-        "echo",
-        "open_file",
-        "format_filename",
-        "get_app_dir"
-      ],
-      "reasons": [
-        "4 related test file(s) (regression safety)",
-        "well covered by tests",
-        "size 534 LOC",
-        "central module used by 9 (high impact; needs careful regression tests)",
-        "16 definitions to build on"
-      ],
-      "related_tests": [
-        "tests/test_utils/test_open_file.py",
-        "tests/test_deprecations.py",
-        "tests/test_testing.py",
-        "tests/test_utils/test_echo.py"
-      ],
-      "score": 7
+      "score": 6
     },
     {
       "area": "click/termui",
@@ -755,22 +544,57 @@
         "ProgressBar",
         "Editor",
         "get_pager_file",
-        "open_url"
+        "open_url",
+        "raw_terminal",
+        "getchar"
       ],
       "reasons": [
-        "3 related test file(s) (regression safety)",
-        "well covered by tests",
+        "2 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 805 LOC",
         "used by 1 other module(s)",
         "private helper module (unlikely public feature target)",
-        "12 definitions to build on"
+        "16 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_termui.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
-        "tests/typing/typing_progressbar.py",
         "tests/test_utils/test_echo.py"
       ],
-      "score": 6
+      "score": 5
+    },
+    {
+      "area": "click/textwrap",
+      "fan_in": 1,
+      "group": "click",
+      "language": "Python",
+      "loc": 154,
+      "path": "src/click/_textwrap.py",
+      "public_symbols": [
+        "TextWrapper"
+      ],
+      "reasons": [
+        "1 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "good size (154 LOC)",
+        "used by 1 other module(s)",
+        "private helper module (unlikely public feature target)"
+      ],
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_compat.py"
+      ],
+      "score": 5
     },
     {
       "area": "click/compat",
@@ -794,14 +618,42 @@
         "term_len"
       ],
       "reasons": [
-        "8 related test file(s) (regression safety)",
-        "well covered by tests",
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
         "size 472 LOC",
         "central module used by 9 (high impact; needs careful regression tests)",
         "private helper module (unlikely public feature target)",
-        "30 definitions to build on"
+        "33 definitions to build on"
       ],
-      "related_tests": [
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import",
+          "name",
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_imports.py": [
+          "import"
+        ],
+        "tests/test_termui.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo_via_pager.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "import"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
         "tests/test_compat.py",
         "tests/test_formatting.py",
         "tests/test_imports.py",
@@ -811,28 +663,7 @@
         "tests/test_utils/test_open_file.py",
         "tests/test_utils/test_prompt.py"
       ],
-      "score": 5
-    },
-    {
-      "area": "click/textwrap",
-      "fan_in": 1,
-      "group": "click",
-      "language": "Python",
-      "loc": 154,
-      "path": "src/click/_textwrap.py",
-      "public_symbols": [
-        "TextWrapper"
-      ],
-      "reasons": [
-        "1 related test file(s) (regression safety)",
-        "good size (154 LOC)",
-        "used by 1 other module(s)",
-        "private helper module (unlikely public feature target)"
-      ],
-      "related_tests": [
-        "tests/test_compat.py"
-      ],
-      "score": 5
+      "score": 4
     },
     {
       "area": "click/winconsole",
@@ -842,16 +673,18 @@
       "loc": 236,
       "path": "src/click/_winconsole.py",
       "public_symbols": [
-        "ConsoleStream"
+        "ConsoleStream",
+        "get_buffer"
       ],
       "reasons": [
-        "no related tests found",
+        "no related test files found by heuristics",
         "good size (236 LOC)",
         "used by 1 other module(s)",
         "private helper module (unlikely public feature target)",
-        "9 definitions to build on"
+        "10 definitions to build on"
       ],
-      "related_tests": [],
+      "related_test_evidence": {},
+      "related_test_files": [],
       "score": 3
     },
     {
@@ -868,51 +701,695 @@
         "resolve_color_default"
       ],
       "reasons": [
-        "no related tests found",
+        "no related test files found by heuristics",
         "size 45 LOC",
         "central module used by 6 (high impact; needs careful regression tests)",
         "6 definitions to build on"
       ],
-      "related_tests": [],
+      "related_test_evidence": {},
+      "related_test_files": [],
       "score": 3
     }
   ],
-  "libraries_detected": [
-    "click",
+  "diverse_area_shortlist": [
+    {
+      "area": "click/formatting",
+      "fan_in": 3,
+      "group": "click",
+      "language": "Python",
+      "loc": 264,
+      "path": "src/click/formatting.py",
+      "public_symbols": [
+        "HelpFormatter",
+        "measure_table",
+        "iter_rows",
+        "wrap_text",
+        "join_options"
+      ],
+      "reasons": [
+        "2 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "good size (264 LOC)",
+        "used by 3 other module(s)",
+        "5 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_custom_classes.py": [
+          "symbols:1"
+        ],
+        "tests/test_formatting.py": [
+          "name",
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_formatting.py",
+        "tests/test_custom_classes.py"
+      ],
+      "score": 8
+    },
+    {
+      "area": "click/decorators",
+      "fan_in": 2,
+      "group": "click",
+      "language": "Python",
+      "loc": 482,
+      "path": "src/click/decorators.py",
+      "public_symbols": [
+        "pass_context",
+        "pass_obj",
+        "make_pass_decorator",
+        "pass_meta_key",
+        "command",
+        "group",
+        "argument",
+        "option",
+        "confirmation_option",
+        "password_option",
+        "version_option",
+        "custom_version_option"
+      ],
+      "reasons": [
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 482 LOC",
+        "used by 2 other module(s)",
+        "22 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:5"
+        ],
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:4"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:8"
+        ],
+        "tests/test_defaults.py": [
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "symbols:5"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_context.py",
+        "tests/test_basic.py",
+        "tests/test_arguments.py",
+        "tests/test_formatting.py",
+        "tests/test_options.py",
+        "tests/test_commands.py",
+        "tests/test_defaults.py",
+        "tests/test_testing.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/exceptions",
+      "fan_in": 7,
+      "group": "click",
+      "language": "Python",
+      "loc": 287,
+      "path": "src/click/exceptions.py",
+      "public_symbols": [
+        "ClickException",
+        "UsageError",
+        "BadParameter",
+        "MissingParameter",
+        "NoSuchOption",
+        "NoSuchCommand",
+        "BadOptionUsage",
+        "BadArgumentUsage",
+        "NoArgsIsHelpError",
+        "FileError",
+        "Abort",
+        "Exit"
+      ],
+      "reasons": [
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "good size (287 LOC)",
+        "central module used by 7 (high impact; needs careful regression tests)",
+        "14 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_abort_interrupt.py": [
+          "symbols:3"
+        ],
+        "tests/test_arguments.py": [
+          "symbols:2"
+        ],
+        "tests/test_exceptions/test_FileError.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_types/test_File.py": [
+          "symbols:1"
+        ],
+        "tests/test_types/test_FloatRange.py": [
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_termui.py",
+        "tests/test_abort_interrupt.py",
+        "tests/test_arguments.py",
+        "tests/test_options.py",
+        "tests/test_testing.py",
+        "tests/test_exceptions/test_FileError.py",
+        "tests/test_types/test_File.py",
+        "tests/test_types/test_FloatRange.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/parser",
+      "fan_in": 3,
+      "group": "click",
+      "language": "Python",
+      "loc": 447,
+      "path": "src/click/parser.py",
+      "public_symbols": [],
+      "reasons": [
+        "2 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 447 LOC",
+        "used by 3 other module(s)",
+        "8 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import",
+          "name"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_parser.py",
+        "tests/test_deprecations.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/shell_completion",
+      "fan_in": 4,
+      "group": "click",
+      "language": "Python",
+      "loc": 637,
+      "path": "src/click/shell_completion.py",
+      "public_symbols": [
+        "CompletionItem",
+        "ShellComplete",
+        "BashComplete",
+        "ZshComplete",
+        "FishComplete",
+        "PowerShellComplete",
+        "shell_complete",
+        "add_completion_class",
+        "get_completion_class",
+        "split_arg_string"
+      ],
+      "reasons": [
+        "3 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 637 LOC",
+        "used by 4 other module(s)",
+        "20 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "name",
+          "symbols:8"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_shell_completion.py",
+        "tests/test_deprecations.py",
+        "tests/test_parser.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/termui",
+      "fan_in": 3,
+      "group": "click",
+      "language": "Python",
+      "loc": 842,
+      "path": "src/click/termui.py",
+      "public_symbols": [
+        "hidden_prompt_func",
+        "prompt",
+        "confirm",
+        "get_pager_file",
+        "echo_via_pager",
+        "progressbar",
+        "clear",
+        "style",
+        "unstyle",
+        "secho",
+        "edit",
+        "launch"
+      ],
+      "reasons": [
+        "7 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 842 LOC",
+        "used by 3 other module(s)",
+        "27 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "name",
+          "symbols:6"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ],
+        "tests/test_utils/test_confirm.py": [
+          "symbols:2"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_style.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_termui.py",
+        "tests/test_testing.py",
+        "tests/test_utils/test_echo.py",
+        "tests/test_utils/test_prompt.py",
+        "tests/test_options.py",
+        "tests/test_utils/test_confirm.py",
+        "tests/test_utils/test_style.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/types",
+      "fan_in": 3,
+      "group": "click",
+      "language": "Python",
+      "loc": 1146,
+      "path": "src/click/types.py",
+      "public_symbols": [
+        "ParamTypeInfoDict",
+        "ParamType",
+        "CompositeParamType",
+        "FuncParamType",
+        "UnprocessedParamType",
+        "StringParamType",
+        "Choice",
+        "DateTimeInfoDict",
+        "DateTime",
+        "IntParamType",
+        "IntRange",
+        "FloatParamType"
+      ],
+      "reasons": [
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 1146 LOC",
+        "used by 3 other module(s)",
+        "30 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:4"
+        ],
+        "tests/test_basic.py": [
+          "symbols:4"
+        ],
+        "tests/test_commands.py": [
+          "symbols:2"
+        ],
+        "tests/test_info_dict.py": [
+          "import",
+          "symbols:9"
+        ],
+        "tests/test_options.py": [
+          "symbols:6"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:5"
+        ],
+        "tests/test_types/test_convert_type.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_info_dict.py",
+        "tests/test_options.py",
+        "tests/test_termui.py",
+        "tests/test_arguments.py",
+        "tests/test_basic.py",
+        "tests/test_shell_completion.py",
+        "tests/test_types/test_convert_type.py",
+        "tests/test_commands.py"
+      ],
+      "score": 7
+    },
+    {
+      "area": "click/core",
+      "fan_in": 8,
+      "group": "click",
+      "language": "Python",
+      "loc": 3148,
+      "path": "src/click/core.py",
+      "public_symbols": [
+        "ParameterSource",
+        "Context",
+        "Command",
+        "Group",
+        "CommandCollection",
+        "Parameter",
+        "Option",
+        "Argument",
+        "batch",
+        "augment_usage_errors",
+        "iter_params_for_processing"
+      ],
+      "reasons": [
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 3148 LOC",
+        "central module used by 8 (high impact; needs careful regression tests)",
+        "21 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:5"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:6"
+        ],
+        "tests/test_defaults.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_deprecations.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_info_dict.py": [
+          "symbols:6"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_context.py",
+        "tests/test_basic.py",
+        "tests/test_info_dict.py",
+        "tests/test_commands.py",
+        "tests/test_defaults.py",
+        "tests/test_deprecations.py",
+        "tests/test_options.py",
+        "tests/test_shell_completion.py"
+      ],
+      "score": 6
+    },
+    {
+      "area": "click/testing",
+      "fan_in": 0,
+      "group": "click",
+      "language": "Python",
+      "loc": 654,
+      "path": "src/click/testing.py",
+      "public_symbols": [
+        "EchoingStdin",
+        "BytesIOCopy",
+        "StreamMixer",
+        "Result",
+        "CliRunner",
+        "make_input_stream"
+      ],
+      "reasons": [
+        "5 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 654 LOC",
+        "leaf module (low risk to extend)",
+        "9 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_context.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_stream_lifecycle.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:1"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "name",
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_testing.py",
+        "tests/test_stream_lifecycle.py",
+        "tests/test_options.py",
+        "tests/test_context.py",
+        "tests/test_termui.py"
+      ],
+      "score": 6
+    },
+    {
+      "area": "click/utils",
+      "fan_in": 9,
+      "group": "click",
+      "language": "Python",
+      "loc": 534,
+      "path": "src/click/utils.py",
+      "public_symbols": [
+        "make_str",
+        "echo",
+        "open_file",
+        "format_filename",
+        "get_app_dir"
+      ],
+      "reasons": [
+        "4 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 534 LOC",
+        "central module used by 9 (high impact; needs careful regression tests)",
+        "16 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_testing.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_utils/test_open_file.py",
+        "tests/test_deprecations.py",
+        "tests/test_testing.py",
+        "tests/test_utils/test_echo.py"
+      ],
+      "score": 6
+    },
+    {
+      "area": "click/textwrap",
+      "fan_in": 1,
+      "group": "click",
+      "language": "Python",
+      "loc": 154,
+      "path": "src/click/_textwrap.py",
+      "public_symbols": [
+        "TextWrapper"
+      ],
+      "reasons": [
+        "1 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "good size (154 LOC)",
+        "used by 1 other module(s)",
+        "private helper module (unlikely public feature target)"
+      ],
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_compat.py"
+      ],
+      "score": 5
+    },
+    {
+      "area": "click/compat",
+      "fan_in": 9,
+      "group": "click",
+      "language": "Python",
+      "loc": 472,
+      "path": "src/click/_compat.py",
+      "public_symbols": [
+        "is_ascii_encoding",
+        "get_best_encoding",
+        "get_binary_stdin",
+        "get_binary_stdout",
+        "get_binary_stderr",
+        "get_text_stdin",
+        "get_text_stdout",
+        "get_text_stderr",
+        "open_stream",
+        "strip_ansi",
+        "should_strip_ansi",
+        "term_len"
+      ],
+      "reasons": [
+        "8 related test file(s) found by name/import/symbol heuristics (not measured coverage)",
+        "size 472 LOC",
+        "central module used by 9 (high impact; needs careful regression tests)",
+        "private helper module (unlikely public feature target)",
+        "33 definitions to build on"
+      ],
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import",
+          "name",
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_imports.py": [
+          "import"
+        ],
+        "tests/test_termui.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo_via_pager.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "import"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
+        "tests/test_compat.py",
+        "tests/test_formatting.py",
+        "tests/test_imports.py",
+        "tests/test_termui.py",
+        "tests/test_utils/test_echo.py",
+        "tests/test_utils/test_echo_via_pager.py",
+        "tests/test_utils/test_open_file.py",
+        "tests/test_utils/test_prompt.py"
+      ],
+      "score": 4
+    }
+  ],
+  "entry_points": [
+    "examples/complex/complex/cli.py"
+  ],
+  "libraries_detected_from_root_manifests": [
     "pytest"
   ],
-  "manifests": [
-    "examples/aliases/pyproject.toml",
-    "examples/colors/pyproject.toml",
-    "examples/completion/pyproject.toml",
-    "examples/complex/pyproject.toml",
-    "examples/imagepipe/pyproject.toml",
-    "examples/inout/pyproject.toml",
-    "examples/naval/pyproject.toml",
-    "examples/repo/pyproject.toml",
-    "examples/termui/pyproject.toml",
-    "examples/validation/pyproject.toml",
-    "pyproject.toml"
-  ],
+  "manifests": {
+    "nested": [
+      "examples/aliases/pyproject.toml",
+      "examples/colors/pyproject.toml",
+      "examples/completion/pyproject.toml",
+      "examples/complex/pyproject.toml",
+      "examples/imagepipe/pyproject.toml",
+      "examples/inout/pyproject.toml",
+      "examples/naval/pyproject.toml",
+      "examples/repo/pyproject.toml",
+      "examples/termui/pyproject.toml",
+      "examples/validation/pyproject.toml"
+    ],
+    "root": [
+      "pyproject.toml"
+    ]
+  },
   "modules": [
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 0,
       "fan_in": 0,
       "fan_out": 0,
-      "functions": [],
+      "function_count": 0,
+      "function_names_sample": [],
+      "function_names_truncated": false,
       "group": "docs",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 53,
       "main_guard": false,
       "parse_error": null,
       "path": "docs/conf.py",
       "public_symbols": [],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 2,
       "classes": [
         {
           "methods": 4,
@@ -923,10 +1400,12 @@
           "name": "AliasedGroup"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 10,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 8,
+      "function_names_sample": [
         "read_config",
         "cli",
         "push",
@@ -936,9 +1415,12 @@
         "status",
         "alias"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 111,
       "main_guard": false,
@@ -956,23 +1438,32 @@
         "status",
         "alias"
       ],
-      "tests": [
-        "tests/test_commands.py",
-        "tests/typing/typing_aliased_group.py",
+      "related_test_evidence": {
+        "tests/test_options.py": [
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_options.py"
       ]
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 33,
       "main_guard": false,
@@ -981,14 +1472,18 @@
       "public_symbols": [
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 7,
       "fan_in": 0,
       "fan_out": 2,
-      "functions": [
+      "function_count": 7,
+      "function_names_sample": [
         "cli",
         "ls",
         "get_env_vars",
@@ -997,9 +1492,12 @@
         "list_users",
         "select_user"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 37,
       "main_guard": false,
@@ -1014,26 +1512,35 @@
         "list_users",
         "select_user"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 0,
       "fan_in": 0,
       "fan_out": 0,
-      "functions": [],
+      "function_count": 0,
+      "function_names_sample": [],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 0,
       "main_guard": false,
       "parse_error": null,
       "path": "examples/complex/complex/__init__.py",
       "public_symbols": [],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 2,
       "classes": [
         {
           "methods": 3,
@@ -1044,15 +1551,20 @@
           "name": "ComplexCLI"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 3,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 46,
       "main_guard": false,
@@ -1063,36 +1575,50 @@
         "ComplexCLI",
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 0,
       "fan_in": 0,
       "fan_out": 0,
-      "functions": [],
+      "function_count": 0,
+      "function_names_sample": [],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 0,
       "main_guard": false,
       "parse_error": null,
       "path": "examples/complex/complex/commands/__init__.py",
       "public_symbols": [],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 10,
       "main_guard": false,
@@ -1101,19 +1627,26 @@
       "public_symbols": [
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 8,
       "main_guard": false,
@@ -1122,14 +1655,18 @@
       "public_symbols": [
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 18,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 18,
+      "function_names_sample": [
         "cli",
         "process_commands",
         "processor",
@@ -1149,9 +1686,12 @@
         "sharpen_cmd",
         "paste_cmd"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 237,
       "main_guard": false,
@@ -1177,19 +1717,26 @@
         "sharpen_cmd",
         "paste_cmd"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 25,
       "main_guard": false,
@@ -1198,14 +1745,18 @@
       "public_symbols": [
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 8,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 8,
+      "function_names_sample": [
         "cli",
         "ship",
         "ship_new",
@@ -1215,9 +1766,12 @@
         "mine_set",
         "mine_remove"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 55,
       "main_guard": false,
@@ -1233,19 +1787,23 @@
         "mine_set",
         "mine_remove"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 1,
       "classes": [
         {
           "methods": 3,
           "name": "Repo"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 7,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 6,
+      "function_names_sample": [
         "cli",
         "clone",
         "delete",
@@ -1253,9 +1811,12 @@
         "commit",
         "copy"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 141,
       "main_guard": false,
@@ -1270,14 +1831,18 @@
         "commit",
         "copy"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 10,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 10,
+      "function_names_sample": [
         "cli",
         "colordemo",
         "pager",
@@ -1289,9 +1854,12 @@
         "pause",
         "menu"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 140,
       "main_guard": false,
@@ -1309,28 +1877,43 @@
         "pause",
         "menu"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_termui.py": [
+          "name",
+          "symbols:3"
+        ],
+        "tests/test_utils/test_echo_via_pager.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
         "tests/test_utils/test_echo_via_pager.py"
       ]
     },
     {
+      "class_count": 1,
       "classes": [
         {
           "methods": 1,
           "name": "URL"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 3,
       "fan_in": 0,
       "fan_out": 1,
-      "functions": [
+      "function_count": 2,
+      "function_names_sample": [
         "validate_count",
         "cli"
       ],
+      "function_names_truncated": false,
       "group": "examples",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 39,
       "main_guard": false,
@@ -1341,28 +1924,37 @@
         "validate_count",
         "cli"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 15,
       "fan_out": 9,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "__getattr__"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": true,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 127,
       "main_guard": false,
       "parse_error": null,
       "path": "src/click/__init__.py",
       "public_symbols": [],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 3,
       "classes": [
         {
           "methods": 3,
@@ -1377,10 +1969,12 @@
           "name": "_AtomicFile"
         }
       ],
-      "definitions": 30,
+      "conditional_function_count": 3,
+      "definitions": 33,
       "fan_in": 9,
       "fan_out": 1,
-      "functions": [
+      "function_count": 27,
+      "function_names_sample": [
         "_make_text_stream",
         "is_ascii_encoding",
         "get_best_encoding",
@@ -1407,9 +2001,12 @@
         "should_strip_ansi",
         "term_len"
       ],
+      "function_names_truncated": true,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 472,
       "main_guard": false,
@@ -1430,7 +2027,36 @@
         "term_len",
         "isatty"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import",
+          "name",
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_imports.py": [
+          "import"
+        ],
+        "tests/test_termui.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo_via_pager.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "import"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
         "tests/test_compat.py",
         "tests/test_formatting.py",
         "tests/test_imports.py",
@@ -1442,6 +2068,7 @@
       ]
     },
     {
+      "class_count": 3,
       "classes": [
         {
           "methods": 19,
@@ -1456,10 +2083,12 @@
           "name": "Editor"
         }
       ],
-      "definitions": 12,
+      "conditional_function_count": 4,
+      "definitions": 16,
       "fan_in": 1,
       "fan_out": 3,
-      "functions": [
+      "function_count": 9,
+      "function_names_sample": [
         "_resolve_pager_command",
         "_pager_contextmanager",
         "get_pager_file",
@@ -1470,9 +2099,12 @@
         "open_url",
         "_translate_ch_to_exc"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": true,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 805,
       "main_guard": false,
@@ -1482,30 +2114,46 @@
         "ProgressBar",
         "Editor",
         "get_pager_file",
-        "open_url"
+        "open_url",
+        "raw_terminal",
+        "getchar"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_termui.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
-        "tests/typing/typing_progressbar.py",
         "tests/test_utils/test_echo.py"
       ]
     },
     {
+      "class_count": 1,
       "classes": [
         {
           "methods": 4,
           "name": "TextWrapper"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 2,
       "fan_in": 1,
       "fan_out": 1,
-      "functions": [
+      "function_count": 1,
+      "function_names_sample": [
         "_truncate_visible"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 154,
       "main_guard": false,
@@ -1514,24 +2162,35 @@
       "public_symbols": [
         "TextWrapper"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_compat.py": [
+          "import"
+        ]
+      },
+      "related_test_files": [
         "tests/test_compat.py"
       ]
     },
     {
+      "class_count": 1,
       "classes": [
         {
           "methods": 4,
           "name": "Sentinel"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 1,
       "fan_in": 2,
       "fan_out": 0,
-      "functions": [],
+      "function_count": 0,
+      "function_names_sample": [],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 29,
       "main_guard": false,
@@ -1540,7 +2199,33 @@
       "public_symbols": [
         "Sentinel"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "import"
+        ],
+        "tests/test_basic.py": [
+          "import"
+        ],
+        "tests/test_context.py": [
+          "symbols:1"
+        ],
+        "tests/test_defaults.py": [
+          "import"
+        ],
+        "tests/test_options.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_termui.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_utils/test_sentinel.py": [
+          "import",
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_options.py",
         "tests/test_termui.py",
         "tests/test_utils/test_sentinel.py",
@@ -1551,6 +2236,7 @@
       ]
     },
     {
+      "class_count": 4,
       "classes": [
         {
           "methods": 2,
@@ -1569,30 +2255,38 @@
           "name": "ConsoleStream"
         }
       ],
-      "definitions": 9,
+      "conditional_function_count": 1,
+      "definitions": 10,
       "fan_in": 1,
       "fan_out": 1,
-      "functions": [
+      "function_count": 5,
+      "function_names_sample": [
         "_get_text_stdin",
         "_get_text_stdout",
         "_get_text_stderr",
         "_is_console",
         "_get_windows_console_stream"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 236,
       "main_guard": false,
       "parse_error": null,
       "path": "src/click/_winconsole.py",
       "public_symbols": [
-        "ConsoleStream"
+        "ConsoleStream",
+        "get_buffer"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 11,
       "classes": [
         {
           "methods": 0,
@@ -1639,10 +2333,12 @@
           "name": "Argument"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 21,
       "fan_in": 8,
       "fan_out": 11,
-      "functions": [
+      "function_count": 10,
+      "function_names_sample": [
         "_complete_visible_commands",
         "_check_nested_chain",
         "_echo_aborted",
@@ -1654,9 +2350,12 @@
         "_check_iter",
         "__getattr__"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 3148,
       "main_guard": false,
@@ -1675,7 +2374,37 @@
         "augment_usage_errors",
         "iter_params_for_processing"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:5"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:6"
+        ],
+        "tests/test_defaults.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_deprecations.py": [
+          "import",
+          "symbols:4"
+        ],
+        "tests/test_info_dict.py": [
+          "symbols:6"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_context.py",
         "tests/test_basic.py",
         "tests/test_info_dict.py",
@@ -1687,11 +2416,14 @@
       ]
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 22,
       "fan_in": 2,
       "fan_out": 3,
-      "functions": [
+      "function_count": 22,
+      "function_names_sample": [
         "pass_context",
         "pass_obj",
         "make_pass_decorator",
@@ -1715,9 +2447,12 @@
         "custom_version_option",
         "help_option"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 482,
       "main_guard": false,
@@ -1738,7 +2473,34 @@
         "custom_version_option",
         "help_option"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:5"
+        ],
+        "tests/test_basic.py": [
+          "symbols:6"
+        ],
+        "tests/test_commands.py": [
+          "symbols:4"
+        ],
+        "tests/test_context.py": [
+          "import",
+          "symbols:8"
+        ],
+        "tests/test_defaults.py": [
+          "symbols:4"
+        ],
+        "tests/test_formatting.py": [
+          "symbols:5"
+        ],
+        "tests/test_options.py": [
+          "symbols:5"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_context.py",
         "tests/test_basic.py",
         "tests/test_arguments.py",
@@ -1750,6 +2512,7 @@
       ]
     },
     {
+      "class_count": 12,
       "classes": [
         {
           "methods": 4,
@@ -1800,16 +2563,21 @@
           "name": "Exit"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 14,
       "fan_in": 7,
       "fan_out": 4,
-      "functions": [
+      "function_count": 2,
+      "function_names_sample": [
         "_join_param_hints",
         "_format_possibilities"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 287,
       "main_guard": false,
@@ -1829,7 +2597,35 @@
         "Abort",
         "Exit"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_abort_interrupt.py": [
+          "symbols:3"
+        ],
+        "tests/test_arguments.py": [
+          "symbols:2"
+        ],
+        "tests/test_exceptions/test_FileError.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "symbols:1"
+        ],
+        "tests/test_types/test_File.py": [
+          "symbols:1"
+        ],
+        "tests/test_types/test_FloatRange.py": [
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
         "tests/test_abort_interrupt.py",
         "tests/test_arguments.py",
@@ -1841,24 +2637,30 @@
       ]
     },
     {
+      "class_count": 1,
       "classes": [
         {
           "methods": 12,
           "name": "HelpFormatter"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 5,
       "fan_in": 3,
       "fan_out": 3,
-      "functions": [
+      "function_count": 4,
+      "function_names_sample": [
         "measure_table",
         "iter_rows",
         "wrap_text",
         "join_options"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 264,
       "main_guard": false,
@@ -1871,17 +2673,29 @@
         "wrap_text",
         "join_options"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_custom_classes.py": [
+          "symbols:1"
+        ],
+        "tests/test_formatting.py": [
+          "name",
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_formatting.py",
         "tests/test_custom_classes.py"
       ]
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 6,
       "fan_in": 6,
       "fan_out": 1,
-      "functions": [
+      "function_count": 6,
+      "function_names_sample": [
         "get_current_context",
         "get_current_context",
         "get_current_context",
@@ -1889,9 +2703,12 @@
         "pop_context",
         "resolve_color_default"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 45,
       "main_guard": false,
@@ -1903,9 +2720,11 @@
         "pop_context",
         "resolve_color_default"
       ],
-      "tests": []
+      "related_test_evidence": {},
+      "related_test_files": []
     },
     {
+      "class_count": 4,
       "classes": [
         {
           "methods": 3,
@@ -1924,30 +2743,45 @@
           "name": "_OptionParser"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 8,
       "fan_in": 3,
       "fan_out": 4,
-      "functions": [
+      "function_count": 4,
+      "function_names_sample": [
         "_unpack_args",
         "_split_opt",
         "_normalize_opt",
         "__getattr__"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": true,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 447,
       "main_guard": false,
       "parse_error": null,
       "path": "src/click/parser.py",
       "public_symbols": [],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import",
+          "name"
+        ]
+      },
+      "related_test_files": [
         "tests/test_parser.py",
         "tests/test_deprecations.py"
       ]
     },
     {
+      "class_count": 7,
       "classes": [
         {
           "methods": 2,
@@ -1978,10 +2812,12 @@
           "name": "PowerShellComplete"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 20,
       "fan_in": 4,
       "fan_out": 2,
-      "functions": [
+      "function_count": 13,
+      "function_names_sample": [
         "shell_complete",
         "add_completion_class",
         "get_completion_class",
@@ -1996,9 +2832,12 @@
         "_resolve_context",
         "_resolve_incomplete"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 637,
       "main_guard": false,
@@ -2016,18 +2855,34 @@
         "get_completion_class",
         "split_arg_string"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_parser.py": [
+          "import"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "name",
+          "symbols:8"
+        ]
+      },
+      "related_test_files": [
         "tests/test_shell_completion.py",
         "tests/test_deprecations.py",
         "tests/test_parser.py"
       ]
     },
     {
+      "class_count": 0,
       "classes": [],
+      "conditional_function_count": 0,
       "definitions": 27,
       "fan_in": 3,
       "fan_out": 7,
-      "functions": [
+      "function_count": 27,
+      "function_names_sample": [
         "_mask_hidden_input",
         "hidden_prompt_func",
         "_readline_prompt",
@@ -2054,9 +2909,12 @@
         "launch",
         "getchar"
       ],
+      "function_names_truncated": true,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 842,
       "main_guard": false,
@@ -2079,7 +2937,31 @@
         "raw_terminal",
         "pause"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_options.py": [
+          "symbols:2"
+        ],
+        "tests/test_termui.py": [
+          "name",
+          "symbols:6"
+        ],
+        "tests/test_testing.py": [
+          "symbols:4"
+        ],
+        "tests/test_utils/test_confirm.py": [
+          "symbols:2"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_prompt.py": [
+          "symbols:3"
+        ],
+        "tests/test_utils/test_style.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_termui.py",
         "tests/test_testing.py",
         "tests/test_utils/test_echo.py",
@@ -2090,6 +2972,7 @@
       ]
     },
     {
+      "class_count": 7,
       "classes": [
         {
           "methods": 9,
@@ -2120,16 +3003,21 @@
           "name": "CliRunner"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 9,
       "fan_in": 0,
       "fan_out": 6,
-      "functions": [
+      "function_count": 2,
+      "function_names_sample": [
         "_pause_echo",
         "make_input_stream"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 654,
       "main_guard": false,
@@ -2143,16 +3031,37 @@
         "CliRunner",
         "make_input_stream"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_context.py": [
+          "symbols:1"
+        ],
+        "tests/test_options.py": [
+          "import",
+          "symbols:2"
+        ],
+        "tests/test_stream_lifecycle.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:1"
+        ],
+        "tests/test_testing.py": [
+          "import",
+          "name",
+          "symbols:1"
+        ]
+      },
+      "related_test_files": [
         "tests/test_testing.py",
         "tests/test_stream_lifecycle.py",
         "tests/test_options.py",
-        "tests/conftest.py",
         "tests/test_context.py",
         "tests/test_termui.py"
       ]
     },
     {
+      "class_count": 24,
       "classes": [
         {
           "methods": 0,
@@ -2251,10 +3160,12 @@
           "name": "OptionHelpExtra"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 30,
       "fan_in": 3,
       "fan_out": 5,
-      "functions": [
+      "function_count": 6,
+      "function_names_sample": [
         "_is_file_like",
         "_guess_type",
         "convert_type",
@@ -2262,9 +3173,12 @@
         "convert_type",
         "convert_type"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 1146,
       "main_guard": false,
@@ -2295,7 +3209,35 @@
         "OptionHelpExtra",
         "convert_type"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_arguments.py": [
+          "symbols:4"
+        ],
+        "tests/test_basic.py": [
+          "symbols:4"
+        ],
+        "tests/test_commands.py": [
+          "symbols:2"
+        ],
+        "tests/test_info_dict.py": [
+          "import",
+          "symbols:9"
+        ],
+        "tests/test_options.py": [
+          "symbols:6"
+        ],
+        "tests/test_shell_completion.py": [
+          "import",
+          "symbols:3"
+        ],
+        "tests/test_termui.py": [
+          "symbols:5"
+        ],
+        "tests/test_types/test_convert_type.py": [
+          "symbols:4"
+        ]
+      },
+      "related_test_files": [
         "tests/test_info_dict.py",
         "tests/test_options.py",
         "tests/test_termui.py",
@@ -2303,10 +3245,11 @@
         "tests/test_basic.py",
         "tests/test_shell_completion.py",
         "tests/test_types/test_convert_type.py",
-        "tests/typing/typing_path.py"
+        "tests/test_commands.py"
       ]
     },
     {
+      "class_count": 3,
       "classes": [
         {
           "methods": 9,
@@ -2321,10 +3264,12 @@
           "name": "_PacifyFlushWrapper"
         }
       ],
+      "conditional_function_count": 0,
       "definitions": 16,
       "fan_in": 9,
       "fan_out": 3,
-      "functions": [
+      "function_count": 13,
+      "function_names_sample": [
         "_posixify",
         "_safecall",
         "make_str",
@@ -2339,9 +3284,12 @@
         "_expand_args",
         "__getattr__"
       ],
+      "function_names_truncated": false,
       "group": "click",
       "has_docstring": false,
       "is_test": false,
+      "is_test_support": false,
+      "kind": "source",
       "language": "Python",
       "loc": 534,
       "main_guard": false,
@@ -2354,7 +3302,21 @@
         "format_filename",
         "get_app_dir"
       ],
-      "tests": [
+      "related_test_evidence": {
+        "tests/test_deprecations.py": [
+          "import"
+        ],
+        "tests/test_testing.py": [
+          "import"
+        ],
+        "tests/test_utils/test_echo.py": [
+          "import"
+        ],
+        "tests/test_utils/test_open_file.py": [
+          "symbols:2"
+        ]
+      },
+      "related_test_files": [
         "tests/test_utils/test_open_file.py",
         "tests/test_deprecations.py",
         "tests/test_testing.py",
@@ -2407,13 +3369,20 @@
   "overview": {
     "languages": {
       "Python": {
-        "files": 91,
+        "files_incl_tests": 91,
         "loc": 23940
       }
     },
+    "library_source_files": 17,
     "primary_language": "Python",
+    "python_library_totals": {
+      "classes": 81,
+      "conditional_functions": 8,
+      "top_level_functions": 152
+    },
     "source_files": 32,
-    "test_files": 59,
+    "test_files": 43,
+    "test_support_files": 16,
     "total_loc": 23940
   },
   "readme": {
@@ -2426,19 +3395,28 @@
     "git_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
     "name": "click"
   },
+  "scope_note": "candidate_areas are heuristic suggestions of WHERE work could happen, not feature proposals. related_test_files are heuristic links (name/import/symbol), not measured coverage.",
   "tests": {
+    "definition": "test file = Python file matching pytest python_files ['test_*.py', '*_test.py']; test support file = other .py under a tests/ folder",
     "frameworks_guess": [
       "pytest"
     ],
-    "sources_without_tests": [
+    "library_sources_without_related_tests": [
       "src/click/__init__.py",
       "src/click/_winconsole.py",
       "src/click/globals.py"
     ],
+    "library_sources_without_related_tests_count": 3,
+    "pytest_config": {
+      "python_files": null,
+      "testpaths": [
+        "tests"
+      ]
+    },
     "test_command_linux": "python -m pytest -q",
     "test_command_windows": "py -m pytest -q",
+    "test_file_count": 43,
     "test_files": [
-      "tests/conftest.py",
       "tests/test_abort_interrupt.py",
       "tests/test_arguments.py",
       "tests/test_basic.py",
@@ -2450,7 +3428,6 @@
       "tests/test_custom_classes.py",
       "tests/test_defaults.py",
       "tests/test_deprecations.py",
-      "tests/test_exceptions/__init__.py",
       "tests/test_exceptions/test_FileError.py",
       "tests/test_formatting.py",
       "tests/test_imports.py",
@@ -2462,7 +3439,6 @@
       "tests/test_stream_lifecycle.py",
       "tests/test_termui.py",
       "tests/test_testing.py",
-      "tests/test_types/__init__.py",
       "tests/test_types/test_Choice.py",
       "tests/test_types/test_File.py",
       "tests/test_types/test_FloatRange.py",
@@ -2471,7 +3447,6 @@
       "tests/test_types/test_ParamType.py",
       "tests/test_types/test_Path.py",
       "tests/test_types/test_convert_type.py",
-      "tests/test_utils/__init__.py",
       "tests/test_utils/test_KeepOpenFile.py",
       "tests/test_utils/test_LazyFile.py",
       "tests/test_utils/test__detect_program_name.py",
@@ -2484,7 +3459,14 @@
       "tests/test_utils/test_open_file.py",
       "tests/test_utils/test_prompt.py",
       "tests/test_utils/test_sentinel.py",
-      "tests/test_utils/test_style.py",
+      "tests/test_utils/test_style.py"
+    ],
+    "test_support_file_count": 16,
+    "test_support_files": [
+      "tests/conftest.py",
+      "tests/test_exceptions/__init__.py",
+      "tests/test_types/__init__.py",
+      "tests/test_utils/__init__.py",
       "tests/typing/typing_aliased_group.py",
       "tests/typing/typing_confirmation_option.py",
       "tests/typing/typing_edit.py",
