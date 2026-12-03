@@ -1,9 +1,18 @@
 """Command-line interface for SpecMill."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
+from specmill.adapters.python import (
+    PythonRepositoryAdapter,
+    RepositoryAnalysisError,
+)
+from specmill.capabilities import (
+    CapabilityAnalysisError,
+    build_capability_inventory,
+)
 from specmill.baseline import (
     BaselineExecutionError,
     run_baseline,
@@ -19,6 +28,7 @@ DEFAULT_REMOTE = "https://github.com/pallets/click.git"
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser."""
+
     parser = argparse.ArgumentParser(
         prog="specmill",
         description="A reusable automated software-development task factory.",
@@ -42,7 +52,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run the repository's existing test suite.",
     )
 
-    for command_parser in (verify_parser, baseline_parser):
+    analyze_parser = subparsers.add_parser(
+        "analyze",
+        help="Statically analyse a Python repository.",
+    )
+
+    capabilities_parser = subparsers.add_parser(
+        "capabilities",
+        help="Build a capability inventory and static test-evidence map.",
+    )
+
+    for command_parser in (
+        verify_parser,
+        baseline_parser,
+        analyze_parser,
+        capabilities_parser,
+    ):
         command_parser.add_argument(
             "--repo",
             required=True,
@@ -73,14 +98,38 @@ def build_parser() -> argparse.ArgumentParser:
         "--timeout-seconds",
         type=int,
         default=1800,
-        help="Maximum test execution time (default: 1800).",
+        help="Maximum test execution time.",
     )
 
+    analyze_parser.add_argument(
+        "--package",
+        help="Python package name. Automatically detected when unambiguous.",
+    )
+
+    analyze_parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="JSON report path outside the target repository.",
+    )
+
+    capabilities_parser.add_argument(
+        "--package",
+        help="Python package name. Automatically detected when unambiguous.",
+    )
+
+    capabilities_parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="Capability inventory JSON path outside the target repository.",
+    )
     return parser
 
 
 def main() -> int:
     """Run the SpecMill command-line interface."""
+
     parser = build_parser()
     args = parser.parse_args()
 
@@ -117,7 +166,10 @@ def main() -> int:
             BaselineExecutionError,
             RepositoryVerificationError,
         ) as exc:
-            print(f"BASELINE VALIDATION FAILED: {exc}", file=sys.stderr)
+            print(
+                f"BASELINE VALIDATION FAILED: {exc}",
+                file=sys.stderr,
+            )
             return 1
 
         print(f"BASELINE STATUS: {report.status}")
@@ -130,6 +182,167 @@ def main() -> int:
         print(f"JSON report: {report.report_path}")
 
         return 0 if report.status == "PASS" else 1
+    if args.command == "capabilities":
+        try:
+            verification = verify_repository(
+                repository_path=args.repo,
+                base_commit=args.base_commit,
+                expected_remote=args.expected_remote,
+            )
+
+            output_path = args.output.expanduser().resolve()
+
+            try:
+                output_path.relative_to(verification.root)
+            except ValueError:
+                pass
+            else:
+                raise CapabilityAnalysisError(
+                    "Capability inventory must be saved outside "
+                    "the target repository."
+                )
+
+            analysis = PythonRepositoryAdapter(
+                package_name=args.package
+            ).analyze(verification.root)
+
+            inventory = build_capability_inventory(analysis)
+
+            result = {
+                "schema_version": "1.0",
+                "repository": {
+                    "name": verification.root.name,
+                    "remote": verification.origin_url,
+                    "base_commit": verification.base_commit,
+                },
+                "analysis": analysis.to_dict(),
+                "capability_inventory": inventory.to_dict(),
+            }
+
+            output_path.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            with output_path.open(
+                "w",
+                encoding="utf-8",
+            ) as report_file:
+                json.dump(
+                    result,
+                    report_file,
+                    indent=2,
+                    ensure_ascii=False,
+                )
+
+        except (
+            RepositoryVerificationError,
+            RepositoryAnalysisError,
+            CapabilityAnalysisError,
+            OSError,
+        ) as exc:
+            print(
+                f"CAPABILITY ANALYSIS FAILED: {exc}",
+                file=sys.stderr,
+            )
+            return 1
+
+        print("CAPABILITY INVENTORY COMPLETED")
+        print(f"Repository: {verification.root}")
+        print(f"Base commit: {verification.base_commit}")
+        print(f"Package: {inventory.package_name}")
+        print(f"Symbols: {len(inventory.symbols)}")
+        print(f"Test cases identified: {len(inventory.tests)}")
+        print(f"Static evidence links: {len(inventory.evidence_links)}")
+        print(f"Summary: {inventory.summary}")
+        print(f"JSON report: {output_path}")
+        print("Note: Static evidence links do not represent test coverage.")
+
+        return 0
+
+    if args.command == "analyze":
+        try:
+            verification = verify_repository(
+                repository_path=args.repo,
+                base_commit=args.base_commit,
+                expected_remote=args.expected_remote,
+            )
+
+            output_path = args.output.expanduser().resolve()
+
+            try:
+                output_path.relative_to(verification.root)
+            except ValueError:
+                pass
+            else:
+                raise RepositoryAnalysisError(
+                    "Analysis report must be saved outside the target repository."
+                )
+
+            analysis = PythonRepositoryAdapter(
+                package_name=args.package
+            ).analyze(verification.root)
+
+            result = {
+                "schema_version": "1.0",
+                "repository": {
+                    "name": verification.root.name,
+                    "remote": verification.origin_url,
+                    "base_commit": verification.base_commit,
+                },
+                "analysis": analysis.to_dict(),
+            }
+
+            output_path.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            with output_path.open(
+                "w",
+                encoding="utf-8",
+            ) as report_file:
+                json.dump(
+                    result,
+                    report_file,
+                    indent=2,
+                    ensure_ascii=False,
+                )
+
+        except (
+            RepositoryVerificationError,
+            RepositoryAnalysisError,
+            OSError,
+        ) as exc:
+            print(
+                f"REPOSITORY ANALYSIS FAILED: {exc}",
+                file=sys.stderr,
+            )
+            return 1
+
+        class_count = sum(
+            len(module["classes"])
+            for module in analysis.modules
+        )
+
+        function_count = sum(
+            len(module["functions"])
+            for module in analysis.modules
+        )
+
+        print("REPOSITORY ANALYSIS COMPLETED")
+        print(f"Repository: {verification.root}")
+        print(f"Base commit: {verification.base_commit}")
+        print(f"Python files: {analysis.python_file_count}")
+        print(f"Modules: {len(analysis.modules)}")
+        print(f"Classes: {class_count}")
+        print(f"Top-level functions: {function_count}")
+        print(f"Public API exports: {len(analysis.public_api)}")
+        print(f"Lazy API names: {len(analysis.lazy_public_api)}")
+        print(f"Test files: {len(analysis.test_files)}")
+        print(f"JSON report: {output_path}")
+
+        return 0
 
     parser.print_help()
     return 0
