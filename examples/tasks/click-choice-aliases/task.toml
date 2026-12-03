@@ -1,0 +1,37 @@
+schema_version = "1.4"
+artifacts = ["/app/src/click"]
+
+[task]
+name = "specmill/click-choice-aliases"
+version = "1.0.0"
+description = "Add configurable aliases to Click Choice parameters"
+authors = []
+keywords = ["python", "click", "pytest", "cli"]
+
+[metadata]
+repository = "https://github.com/pallets/click"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.environment]
+network_mode = "no-network"
+build_timeout_sec = 600.0
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]
