@@ -150,23 +150,31 @@ def read_pytest_config(root: Path) -> dict | None:
     pp = root / "pyproject.toml"
     if not pp.is_file():
         return None
+
     try:
         import tomllib
-    except ImportError as exc:  # Python < 3.11: refuse rather than produce different output
-        raise RuntimeError(
-            "Python 3.11+ is required to read pyproject.toml (tomllib); "
-            "results would differ between Python versions otherwise"
-        ) from exc
+    except ModuleNotFoundError:
+        try:
+            import tomli as tomllib
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                "TOML parsing requires tomli on Python < 3.11. "
+                "Install the project dependencies."
+            ) from exc
+
     try:
         data = tomllib.loads(pp.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
     opts = data.get("tool", {}).get("pytest", {}).get("ini_options")
     if not isinstance(opts, dict):
         return None
-    return {"testpaths": opts.get("testpaths"), "python_files": opts.get("python_files")}
 
-
+    return {
+        "testpaths": opts.get("testpaths"),
+        "python_files": opts.get("python_files"),
+    }
 def count_loc(text: str) -> int:
     return sum(1 for line in text.splitlines() if line.strip())
 
