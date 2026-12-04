@@ -172,6 +172,7 @@ def test_find_job_result_ignores_trial_result(tmp_path):
     trial_dir = job_dir / "task__trial"
     trial_dir.mkdir(parents=True)
     job_result = job_dir / "result.json"
+    job_result.write_text("{}", encoding="utf-8")
     (trial_dir / "result.json").write_text("{}", encoding="utf-8")
 
     assert validation._find_job_result_file(tmp_path / "job", "nop") == job_result
