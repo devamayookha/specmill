@@ -534,6 +534,8 @@ def validate_harbor_task(
             run_root=output / agent,
             agent=agent,
             timeout_seconds=timeout_seconds,
+            expected_feature_count=package["feature_test_count"],
+            expected_regression_count=package["regression_test_count"],
         )
 
     qualified = all(modes[agent].get("status") == "PASS" for agent in ("nop", "oracle"))
