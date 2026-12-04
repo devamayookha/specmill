@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-analyze_repo.py - Stage 1 of the Kalibre "Coding Task Factory" pipeline.
+analyze_repo.py - SpecMill stage 1: repository analyzer.
 
 What it does
     Scans ANY software repository (Python gets deep analysis, other languages
@@ -15,7 +15,9 @@ What it does
       * which source modules have related tests (regression safety), found by
         file name, imports AND by which public symbols a test file uses
       * a scored list of "candidate areas" + a DIVERSE shortlist
-        (one pick per area of the codebase first, so the 5 tasks differ)
+        (one pick per area of the codebase first). This only spreads where in
+        the code exploration happens; it does NOT make tasks behaviourally
+        distinct - that must be verified later at the feature level.
 
     Definitions used in the report
       * test file         = a Python file pytest would collect by default
@@ -55,7 +57,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ANALYZER_VERSION = "0.3.0"
+ANALYZER_VERSION = "0.3.1"
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "venv", ".venv", "env", "__pycache__",
@@ -135,7 +137,7 @@ def classify_file(rel: str, lang: str, py_patterns: list[str]) -> str:
     """Return 'test', 'test_support' or 'source' (see module docstring)."""
     name = rel.rsplit("/", 1)[-1]
     if lang == "Python":
-        if any(fnmatch.fnmatch(name, pat) for pat in py_patterns):
+        if any(fnmatch.fnmatchcase(name, pat) for pat in py_patterns):
             return "test"
         return "test_support" if TEST_DIR_RE.search(rel) else "source"
     if TEST_DIR_RE.search(rel) or any(p.search(rel) for p in OTHER_TEST_PATTERNS):
@@ -150,8 +152,14 @@ def read_pytest_config(root: Path) -> dict | None:
         return None
     try:
         import tomllib
+    except ImportError as exc:  # Python < 3.11: refuse rather than produce different output
+        raise RuntimeError(
+            "Python 3.11+ is required to read pyproject.toml (tomllib); "
+            "results would differ between Python versions otherwise"
+        ) from exc
+    try:
         data = tomllib.loads(pp.read_text(encoding="utf-8"))
-    except (ImportError, OSError, ValueError):
+    except (OSError, ValueError):
         return None
     opts = data.get("tool", {}).get("pytest", {}).get("ini_options")
     if not isinstance(opts, dict):
@@ -182,6 +190,42 @@ def is_main_guard(node: ast.AST) -> bool:
         isinstance(t, ast.Compare)
         and isinstance(t.left, ast.Name)
         and t.left.id == "__name__"
+    )
+
+
+def from_import_base(rel: str, node: ast.ImportFrom) -> str | None:
+    """Dotted module an 'from X import ...' statement refers to (relative imports resolved)."""
+    mod = node.module or ""
+    if node.level:
+        pkg = rel.split("/")[:-1]
+        up = node.level - 1
+        if up > len(pkg):
+            return None
+        return ".".join(pkg[: len(pkg) - up] + ([mod] if mod else []))
+    return mod
+
+
+def static_all(node: ast.AST) -> list[str]:
+    """String entries of a literal __all__ assignment, else []."""
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    elif isinstance(node, ast.AugAssign):
+        targets = [node.target]
+    else:
+        return []
+    if any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets) and isinstance(
+        node.value, (ast.List, ast.Tuple)
+    ):
+        return [
+            e.value for e in node.value.elts
+            if isinstance(e, ast.Constant) and isinstance(e.value, str)
+        ]
+    return []
+
+
+def is_private_module(rel: str) -> bool:
+    return any(
+        part.startswith("_") and not part.startswith("__") for part in rel.split("/")
     )
 
 
@@ -225,13 +269,28 @@ def collect_functions(body, conditional: bool, direct: list, cond: list) -> None
                 collect_functions(handler.body, True, direct, cond)
 
 
+def collect_from_imports(body, rel: str, out: list) -> None:
+    """Module-level `from x import y` (also inside module-level if/try), never inside functions."""
+    for node in body:
+        if isinstance(node, ast.ImportFrom):
+            base = from_import_base(rel, node)
+            names = [(a.name, a.asname or a.name) for a in node.names if a.name != "*"]
+            if base and names:
+                out.append((base, names))
+        elif isinstance(node, COMPOUND):
+            for attr in ("body", "orelse", "finalbody"):
+                collect_from_imports(getattr(node, attr, []), rel, out)
+            for handler in getattr(node, "handlers", []):
+                collect_from_imports(handler.body, rel, out)
+
+
 def analyze_python(rel: str, text: str) -> dict:
     info = {
         "classes": [], "class_count": 0, "function_count": 0,
         "conditional_function_count": 0, "function_names_sample": [],
         "function_names_truncated": False, "has_docstring": False,
         "main_guard": False, "parse_error": None, "_imports": [],
-        "public_symbols": [],
+        "_from_imports": [], "all_exports": [], "declared_symbols": [],
     }
     try:
         tree = ast.parse(text)
@@ -249,6 +308,8 @@ def analyze_python(rel: str, text: str) -> dict:
             classes.append({"name": node.name, "methods": len(methods)})
         elif is_main_guard(node):
             info["main_guard"] = True
+        else:
+            info["all_exports"].extend(static_all(node))
     direct: list[str] = []
     cond: list[str] = []
     collect_functions(tree.body, False, direct, cond)
@@ -258,10 +319,12 @@ def analyze_python(rel: str, text: str) -> dict:
     info["classes"] = classes[:40]
     info["function_names_sample"] = direct[:25]
     info["function_names_truncated"] = len(direct) > 25
+    if rel.endswith("__init__.py"):
+        collect_from_imports(tree.body, rel, info["_from_imports"])
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             info["_imports"].extend(import_candidates(rel, node))
-    info["public_symbols"] = list(dict.fromkeys(
+    info["declared_symbols"] = list(dict.fromkeys(
         n for n in [c["name"] for c in classes] + direct + cond
         if not n.startswith("_")
     ))
@@ -344,7 +407,7 @@ def build_symbol_index(records: dict) -> dict:
     for rel, rec in records.items():
         if rec["is_test"] or rec["language"] != "Python":
             continue
-        for name in rec["public_symbols"]:
+        for name in rec["declared_symbols"]:
             if len(name) >= 4:
                 owners[name].add(rel)
     return {n: next(iter(o)) for n, o in owners.items() if len(o) == 1}
@@ -428,6 +491,7 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
 
     records: dict[str, dict] = {}
     py_imports: dict[str, list[str]] = {}
+    from_imports: dict[str, list] = {}
     lang_files: Counter = Counter()
     lang_loc: Counter = Counter()
     root_manifests: list[str] = []
@@ -476,15 +540,17 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
             "classes": [], "class_count": 0, "function_count": 0,
             "conditional_function_count": 0, "function_names_sample": [],
             "function_names_truncated": False, "has_docstring": False,
-            "main_guard": False, "parse_error": None, "public_symbols": [],
+            "main_guard": False, "parse_error": None, "declared_symbols": [],
+            "exported_symbols": [], "is_private_module": is_private_module(rel),
             "fan_in": 0, "fan_out": 0,
             "related_test_files": [], "related_test_evidence": {},
         }
         if lang == "Python":
             info = analyze_python(rel, text)
             py_imports[rel] = info.pop("_imports")
+            from_imports[rel] = info.pop("_from_imports")
             rec.update(info)
-            rec["public_symbols"] = rec["public_symbols"][:40]
+            rec["declared_symbols"] = rec["declared_symbols"][:40]
             rec["definitions"] = (
                 info["class_count"] + info["function_count"]
                 + info["conditional_function_count"]
@@ -506,6 +572,29 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
         dotted.setdefault(".".join(parts), rel)
         if parts[0] in ("src", "lib") and len(parts) > 1:
             dotted.setdefault(".".join(parts[1:]), rel)
+
+    # ---- exported API: re-exported by a package __init__, or listed in __all__ ----
+    exported: dict[str, set] = defaultdict(set)
+    for rel, rec in records.items():
+        exported[rel].update(rec["all_exports"])
+    for init_rel, items in from_imports.items():
+        if records[init_rel]["kind"] != "source":   # tests/__init__.py is not package API
+            continue
+        for base, names in items:
+            target = dotted.get(base)
+            if target and target != init_rel:
+                exported[target].update(n for n, _ in names if not n.startswith("_"))
+    for rel, rec in records.items():
+        if rec["language"] != "Python" or rec["kind"] != "source":
+            continue
+        if rel.endswith("__init__.py"):
+            names = {a for _, items in [(0, from_imports.get(rel, []))] for _, ns in items
+                     for _, a in ns if not a.startswith("_")} | set(rec["all_exports"])
+            rec["exported_symbols"] = sorted(names)[:40]
+        else:
+            rec["exported_symbols"] = [
+                n for n in rec["declared_symbols"] if n in exported[rel]
+            ][:40]
 
     covered_by: dict[str, set] = defaultdict(set)
     edges: set[tuple[str, str]] = set()
@@ -607,7 +696,9 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
             "loc": rec["loc"], "score": score, "fan_in": rec["fan_in"],
             "related_test_files": rec["related_test_files"],
             "related_test_evidence": rec["related_test_evidence"],
-            "reasons": reasons, "public_symbols": rec["public_symbols"][:12],
+            "reasons": reasons, "is_private_module": rec["is_private_module"],
+            "declared_symbols": rec["declared_symbols"][:12],
+            "exported_symbols": rec["exported_symbols"][:12],
         })
     few_dirs = len({c["group"] for c in cands}) < max(3, top_n // 2)
     for c in cands:
@@ -628,8 +719,13 @@ def analyze(root: Path, min_loc: int, max_loc: int, top_n: int,
         "analyzer_version": ANALYZER_VERSION,
         "scope_note": (
             "candidate_areas are heuristic suggestions of WHERE work could happen, "
-            "not feature proposals. related_test_files are heuristic links "
-            "(name/import/symbol), not measured coverage."
+            "not feature proposals. Choosing different areas only diversifies code-area "
+            "exploration; behavioural distinctness of tasks must be verified separately "
+            "at the feature level. related_test_files are heuristic links "
+            "(name/import/symbol), not measured coverage. declared_symbols are "
+            "non-underscore definitions (including those in private modules); "
+            "exported_symbols are the declared symbols that a package __init__ "
+            "re-exports or the module lists in __all__."
         ),
         "repo": {
             "name": root.resolve().name,
@@ -723,7 +819,7 @@ def markdown_report(s: dict) -> str:
     L += [f"- `{m['path']}` (imported by {m['fan_in']})" for m in s["most_depended_on"]]
     if not s["most_depended_on"]:
         L.append("- none detected")
-    L += ["", "## Candidate implementation areas (diverse by file area)",
+    L += ["", "## Candidate implementation areas (spread across file areas; not a guarantee of distinct tasks)",
           "| # | File | Area | LOC | Score | Related test files (heuristic, best first) |",
           "|---|---|---|---|---|---|"]
     for i, c in enumerate(s["diverse_area_shortlist"], 1):
@@ -732,8 +828,16 @@ def markdown_report(s: dict) -> str:
     L += ["", "## Why these areas ranked this way"]
     for c in s["diverse_area_shortlist"]:
         L.append(f"- `{c['path']}`: " + "; ".join(c["reasons"]))
-        if c["public_symbols"]:
-            L.append("  - public symbols: " + ", ".join(c["public_symbols"]))
+        if c["exported_symbols"]:
+            L.append("  - exported API: " + ", ".join(c["exported_symbols"]))
+        else:
+            L.append("  - exported API: none (not re-exported by a package __init__ "
+                     "or listed in __all__)")
+        if c["declared_symbols"]:
+            L.append("  - declared non-underscore symbols"
+                     + (" (private module: not public API unless exported above)"
+                        if c["is_private_module"] else "")
+                     + ": " + ", ".join(c["declared_symbols"]))
     L += ["", f"## Library files with no related test files found "
               f"({t['library_sources_without_related_tests_count']})"]
     L += [f"- `{p}`" for p in t["library_sources_without_related_tests"]] or ["- none"]
@@ -766,7 +870,7 @@ def run_analysis(root: Path, out: Path, top_n: int = 8, min_loc: int = 30,
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Kalibre repo analyzer (pipeline stage 1)")
+    ap = argparse.ArgumentParser(description="SpecMill repo analyzer (pipeline stage 1)")
     ap.add_argument("repo", help="path to the repository to analyze")
     ap.add_argument("--out", default="logs", help="output folder (default: logs)")
     ap.add_argument("--top", type=int, default=8, help="shortlist size (default: 8)")

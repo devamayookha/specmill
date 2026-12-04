@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-repro_check.py - reproducibility evidence for the Kalibre repo analyzer.
+repro_check.py - reproducibility evidence for the SpecMill repo analyzer.
 
 Runs the analyzer N times on the same repository into temporary folders,
 compares SHA-256 hashes of every output, and writes REPRODUCIBILITY.md
@@ -36,6 +36,7 @@ def main() -> int:
     ap.add_argument("--out", required=True, help="evidence folder to write")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--top", type=int, default=12)
+    ap.add_argument("--run-by", default="", help="free-text run context for the report")
     args = ap.parse_args()
 
     root, out = Path(args.repo), Path(args.out)
@@ -58,7 +59,8 @@ def main() -> int:
 
     identical = all(r == rows[0] for r in rows)
     repo = summary["repo"]
-    cmd = f"py src\\specmill\\repro_check.py {args.repo} --out {args.out} --runs {args.runs} --top {args.top}"
+    launcher = "py" if platform.system() == "Windows" else "python3"
+    cmd = f"{launcher} " + " ".join(sys.argv)
     L = [
         "# Reproducibility evidence", "",
         f"- Verdict: **{'PASS - all runs identical' if identical else 'FAIL - outputs differ'}**",
@@ -68,7 +70,8 @@ def main() -> int:
         f"- Python: {sys.version.split()[0]} ({platform.python_implementation()})",
         f"- OS: {platform.platform()}",
         f"- Checked at (UTC): {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')}",
-        f"- Runs compared: {args.runs}", "",
+        f"- Runs compared: {args.runs}",
+        *([f"- Run context: {args.run_by}"] if args.run_by else []), "",
         "## Command", "```", cmd, "```", "",
         "## Output hashes (SHA-256)", "",
         "| Run | repo_analysis.json | repo_analysis.md |", "|---|---|---|",
@@ -76,8 +79,10 @@ def main() -> int:
     for i, r in enumerate(rows, 1):
         L.append(f"| {i} | `{r['repo_analysis.json']}` | `{r['repo_analysis.md']}` |")
     L += ["", "The analyzer writes no timestamps or machine paths into its outputs, so",
-          "identical hashes across runs (and across Windows/Linux, thanks to line-ending",
-          "normalisation) show the analysis is deterministic."]
+          "identical hashes across runs on this machine show the analysis is deterministic here.",
+          "This report makes no claim about other operating systems. Cross-platform",
+          "consistency is documented in CROSS_PLATFORM.md (made by compare_evidence.py)",
+          "only when evidence from a second operating system is available."]
     with open(out / "REPRODUCIBILITY.md", "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(L) + "\n")
 

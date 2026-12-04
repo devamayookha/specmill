@@ -178,3 +178,123 @@ def test_outputs_use_unix_newlines_on_every_os(repo, tmp_path):
     run(repo, tmp_path / "o")
     for name in ("repo_analysis.json", "repo_analysis.md"):
         assert b"\r\n" not in (tmp_path / "o" / name).read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# Review round 3: declared vs exported symbols, claims, branding, cross-OS tooling
+# ---------------------------------------------------------------------------
+@pytest.fixture()
+def api_repo(tmp_path: Path) -> Path:
+    root = tmp_path / "api"
+    write(root, "src/lib/__init__.py",
+          "from .core import Widget as Widget, build\n"
+          "from ._internal import hidden_name\n"
+          "def __getattr__(name):\n"
+          "    from .legacy import OldThing\n"
+          "    return OldThing\n")
+    write(root, "src/lib/core.py",
+          "class Widget:\n    pass\n\ndef build():\n    pass\n\ndef helper_not_exported():\n    pass\n"
+          + many_functions(10, "pad_"))
+    write(root, "src/lib/_internal.py", "def hidden_name():\n    pass\n" + many_functions(10, "int_"))
+    write(root, "src/lib/legacy.py", "class OldThing:\n    pass\n" + many_functions(10, "old_"))
+    write(root, "src/lib/listed.py", '__all__ = ["only_this"]\n\ndef only_this():\n    pass\n\n'
+          "def also_declared():\n    pass\n" + many_functions(10, "lst_"))
+    write(root, "tests/__init__.py", "from lib.core import helper_not_exported\n")
+    return root
+
+
+def module(summary: dict, path: str) -> dict:
+    return next(m for m in summary["modules"] if m["path"] == path)
+
+
+def test_declared_symbols_are_separate_from_exported_api(api_repo, tmp_path):
+    s = run(api_repo, tmp_path / "o")
+    core = module(s, "src/lib/core.py")
+    assert {"Widget", "build", "helper_not_exported"} <= set(core["declared_symbols"])
+    assert core["exported_symbols"] == ["Widget", "build"]
+    assert "helper_not_exported" not in core["exported_symbols"]
+
+
+def test_private_module_symbols_are_declared_not_public_api(api_repo, tmp_path):
+    s = run(api_repo, tmp_path / "o")
+    internal = module(s, "src/lib/_internal.py")
+    assert internal["is_private_module"] is True
+    assert "hidden_name" in internal["declared_symbols"]
+    assert module(s, "src/lib/core.py")["is_private_module"] is False
+
+
+def test_dunder_all_marks_exports(api_repo, tmp_path):
+    s = run(api_repo, tmp_path / "o")
+    listed = module(s, "src/lib/listed.py")
+    assert listed["exported_symbols"] == ["only_this"]
+    assert "also_declared" in listed["declared_symbols"]
+
+
+def test_lazy_imports_inside_functions_are_not_exports(api_repo, tmp_path):
+    s = run(api_repo, tmp_path / "o")
+    assert module(s, "src/lib/legacy.py")["exported_symbols"] == []
+    init = module(s, "src/lib/__init__.py")
+    assert "OldThing" not in init["exported_symbols"]
+
+
+def test_test_package_init_does_not_create_api_exports(api_repo, tmp_path):
+    s = run(api_repo, tmp_path / "o")
+    core = module(s, "src/lib/core.py")
+    assert "helper_not_exported" not in core["exported_symbols"]   # tests/__init__.py ignored
+
+
+def test_scope_note_makes_only_supportable_claims(repo, tmp_path):
+    note = run(repo, tmp_path / "o")["scope_note"].lower()
+    assert "behavioural distinctness" in note and "feature level" in note
+    assert "not measured coverage" in note
+    assert "not necessarily public api" not in note or "declared_symbols" in note
+
+
+def test_report_says_area_diversity_is_not_task_distinctness(repo, tmp_path):
+    run(repo, tmp_path / "o")
+    report = (tmp_path / "o" / "repo_analysis.md").read_text(encoding="utf-8").lower()
+    assert "not a guarantee of distinct tasks" in report
+
+
+def test_test_file_matching_is_case_sensitive_on_every_os(tmp_path):
+    root = tmp_path / "r"
+    write(root, "tests/test_lower.py", "def test_a():\n    pass\n")
+    write(root, "tests/Test_Upper.py", "def test_b():\n    pass\n")
+    s = run(root, tmp_path / "o")
+    assert s["tests"]["test_files"] == ["tests/test_lower.py"]
+
+
+def test_project_branding_is_specmill_in_source_files():
+    here = Path(__file__).resolve()
+    sources = [here] + sorted((here.parents[1] / "src" / "specmill").glob("*.py"))
+    assert len(sources) >= 4
+    for path in sources:
+        assert "kali" + "bre" not in path.read_text(encoding="utf-8").lower(), path.name
+
+
+def _make_evidence(repo: Path, out: Path) -> None:
+    import repro_check
+    argv, sys.argv = sys.argv, ["repro_check.py", str(repo), "--out", str(out), "--runs", "2"]
+    try:
+        assert repro_check.main() == 0
+    finally:
+        sys.argv = argv
+
+
+def _compare(a: Path, b: Path, report: Path) -> int:
+    import compare_evidence
+    argv, sys.argv = sys.argv, ["compare_evidence.py", str(a), str(b), "--out", str(report)]
+    try:
+        return compare_evidence.main()
+    finally:
+        sys.argv = argv
+
+
+def test_compare_evidence_passes_for_identical_and_fails_for_different(repo, tmp_path):
+    _make_evidence(repo, tmp_path / "a")
+    _make_evidence(repo, tmp_path / "b")
+    assert _compare(tmp_path / "a", tmp_path / "b", tmp_path / "ok.md") == 0
+    assert "PASS" in (tmp_path / "ok.md").read_text(encoding="utf-8")
+    (tmp_path / "b" / "repo_analysis.md").write_text("tampered\n", encoding="utf-8")
+    assert _compare(tmp_path / "a", tmp_path / "b", tmp_path / "bad.md") == 2
+    assert "FAIL" in (tmp_path / "bad.md").read_text(encoding="utf-8")
