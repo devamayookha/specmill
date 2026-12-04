@@ -1,0 +1,156 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..7a51931 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -373,15 +373,58 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     case_sensitive: bool
+ 
+     def __init__(
+-        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True
++        self,
++        choices: cabc.Iterable[_ValueT_co],
++        case_sensitive: bool = True,
++        aliases: cabc.Mapping[str, _ValueT_co] | None = None,
+     ) -> None:
+         self.choices = tuple(choices)
+         self.case_sensitive = case_sensitive
+ 
++        if aliases is None:
++            aliases = {}
++        elif not isinstance(aliases, cabc.Mapping):
++            raise ValueError("aliases must be a mapping.")
++
++        normalized_choices = {}
++        for choice in self.choices:
++            normalized = self.normalize_choice(choice, ctx=None)
++            normalized_choices.setdefault(normalized, choice)
++
++        self.aliases = dict(aliases)
++        self._alias_targets = {}
++        seen_aliases = set()
++
++        for alias, target in self.aliases.items():
++            if not isinstance(alias, str) or not alias:
++                raise ValueError("Choice aliases must be non-empty strings.")
++
++            normalized_alias = self.normalize_choice(alias, ctx=None)
++            normalized_target = self.normalize_choice(target, ctx=None)
++
++            if normalized_target not in normalized_choices:
++                raise ValueError(
++                    f"Alias {alias!r} targets unknown choice {target!r}."
++                )
++
++            if normalized_alias in normalized_choices:
++                raise ValueError(
++                    f"Alias {alias!r} conflicts with an existing choice."
++                )
++
++            if normalized_alias in seen_aliases:
++                raise ValueError(
++                    f"Alias {alias!r} conflicts with another alias."
++                )
++
++            seen_aliases.add(normalized_alias)
++            self._alias_targets[alias] = normalized_choices[normalized_target]
++
+     def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]:
+         return {
+             "choices": self.choices,
+             "case_sensitive": self.case_sensitive,
++            **({"aliases": dict(self.aliases)} if self.aliases else {}),
+             **super().to_info_dict(),
+         }
+ 
+@@ -423,6 +466,30 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+         return normed_value
+ 
++    def _normalized_alias_mapping(
++        self, ctx: Context | None = None
++    ) -> cabc.Mapping[str, _ValueT_co]:
++        """Return normalized aliases mapped to their original choices."""
++        canonical_values = set(self._normalized_mapping(ctx=ctx).values())
++        normalized_aliases = {}
++
++        for alias, choice in self._alias_targets.items():
++            normalized = self.normalize_choice(alias, ctx=ctx)
++
++            if normalized in canonical_values:
++                raise ValueError(
++                    f"Alias {alias!r} conflicts after token normalization."
++                )
++
++            if normalized in normalized_aliases:
++                raise ValueError(
++                    f"Aliases conflict after token normalization: {alias!r}."
++                )
++
++            normalized_aliases[normalized] = choice
++
++        return normalized_aliases
++
+     def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
+         if param.param_type_name == "option" and not param.show_choices:  # type: ignore[attr-defined]
+             choice_metavars = [
+@@ -430,9 +497,11 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+             ]
+             choices_str = "|".join([*dict.fromkeys(choice_metavars)])
+         else:
+-            choices_str = "|".join(
+-                [str(i) for i in self._normalized_mapping(ctx=ctx).values()]
+-            )
++            choice_values = [
++                str(i) for i in self._normalized_mapping(ctx=ctx).values()
++            ]
++            choice_values.extend(self._normalized_alias_mapping(ctx=ctx))
++            choices_str = "|".join(choice_values)
+ 
+         # Use curly braces to indicate a required argument.
+         if param.required and param.param_type_name == "argument":
+@@ -448,7 +517,10 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         .. versionchanged:: 8.2.0 Added ``ctx`` argument.
+         """
+         return _("Choose from:\n\t{choices}").format(
+-            choices=",\n\t".join(self._normalized_mapping(ctx=ctx).values())
++            choices=",\n\t".join([
++                *self._normalized_mapping(ctx=ctx).values(),
++                *self._normalized_alias_mapping(ctx=ctx),
++            ])
+         )
+ 
+     def convert(
+@@ -461,6 +533,10 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         """
+         normed_value = self.normalize_choice(choice=value, ctx=ctx)
+         normalized_mapping = self._normalized_mapping(ctx=ctx)
++        normalized_aliases = self._normalized_alias_mapping(ctx=ctx)
++
++        if normed_value in normalized_aliases:
++            return normalized_aliases[normed_value]
+ 
+         try:
+             return next(
+@@ -482,7 +558,13 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+         .. versionadded:: 8.2
+         """
+-        choices_str = ", ".join(map(repr, self._normalized_mapping(ctx=ctx).values()))
++        choices_str = ", ".join(map(
++            repr,
++            [
++                *self._normalized_mapping(ctx=ctx).values(),
++                *self._normalized_alias_mapping(ctx=ctx),
++            ],
++        ))
+         return ngettext(
+             "{value!r} is not {choice}.",
+             "{value!r} is not one of {choices}.",
+@@ -506,6 +588,7 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         from click.shell_completion import CompletionItem
+ 
+         str_choices = [self.normalize_choice(choice, ctx) for choice in self.choices]
++        str_choices.extend(self._normalized_alias_mapping(ctx=ctx))
+         if self.case_sensitive:
+             matched = (c for c in str_choices if c.startswith(incomplete))
+         else:
