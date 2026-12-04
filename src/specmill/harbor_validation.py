@@ -440,6 +440,8 @@ def _run_mode(
     run_root: Path,
     agent: str,
     timeout_seconds: int,
+    expected_feature_count: int,
+    expected_regression_count: int,
 ) -> dict[str, Any]:
     run_root.mkdir(parents=True, exist_ok=False)
     command = [
@@ -479,8 +481,8 @@ def _run_mode(
             trial_result=trial_result,
             trial_reward=trial_reward,
             verifier_summary=summary,
-            expected_feature_count=len(package["feature_node_ids"]),
-            expected_regression_count=len(package["regression_node_ids"]),
+            expected_feature_count=expected_feature_count,
+            expected_regression_count=expected_regression_count,
         )
         report.update({
             "job_result_file": str(job_path),
