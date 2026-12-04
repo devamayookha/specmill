@@ -1,4 +1,4 @@
-﻿"""Evidence-backed feature discovery and candidate evaluation."""
+﻿"""Build evidence-backed context for automated feature discovery."""
 
 from __future__ import annotations
 
@@ -15,25 +15,20 @@ def build_discovery_context(
     analysis: Mapping[str, Any],
     inventory: Mapping[str, Any],
     repository: Mapping[str, Any] | None = None,
-    max_symbols: int | None = None,
-    max_tests: int | None = None,
+    max_symbols: int = 250,
+    max_tests: int = 250,
 ) -> dict[str, Any]:
-    """Build a repository profile for automated feature discovery.
+    """Build a compact, evidence-backed repository profile.
 
-    Limits are optional. By default, all symbols and tests are retained.
-    Static references are never presented as proof of test coverage.
+    This prepares repository information for a feature-proposal generator.
+    It does not claim that a feature is absent or that a symbol is covered
+    by tests.
     """
 
-    for name, limit in (
-        ("max_symbols", max_symbols),
-        ("max_tests", max_tests),
-    ):
-        if limit is not None and (
-            not isinstance(limit, int) or isinstance(limit, bool) or limit < 1
-        ):
-            raise FeatureDiscoveryError(
-                f"{name} must be a positive integer or None."
-            )
+    if max_symbols < 1 or max_tests < 1:
+        raise FeatureDiscoveryError(
+            "max_symbols and max_tests must be positive integers."
+        )
 
     required_analysis = {
         "package_name",
@@ -69,6 +64,15 @@ def build_discovery_context(
     ):
         raise FeatureDiscoveryError("Expected list-valued analysis fields.")
 
+    if not all(
+        isinstance(item, Mapping)
+        for collection in (modules, symbols, tests, evidence_links)
+        for item in collection
+    ):
+        raise FeatureDiscoveryError(
+            "Every module, symbol, test, and evidence link must be a mapping."
+        )
+
     package_name = analysis["package_name"]
 
     if inventory.get("package_name") != package_name:
@@ -92,14 +96,17 @@ def build_discovery_context(
         ),
     )
 
-    selected_symbols = (
-        ranked_symbols if max_symbols is None
-        else ranked_symbols[:max_symbols]
-    )
+    # Keep complete references separately from the compact discovery list.
+    symbol_reference_index = sorted({
+        symbol["qualified_name"]
+        for symbol in symbols
+        if isinstance(symbol.get("qualified_name"), str)
+        and symbol.get("qualified_name")
+    })
 
     compact_symbols = []
 
-    for symbol in selected_symbols:
+    for symbol in ranked_symbols[:max_symbols]:
         symbol_id = symbol.get("symbol_id")
 
         compact_symbols.append({
@@ -134,8 +141,6 @@ def build_discovery_context(
             ],
         })
 
-    selected_tests = tests if max_tests is None else tests[:max_tests]
-
     compact_tests = [
         {
             "test_id": test.get("test_id"),
@@ -143,7 +148,7 @@ def build_discovery_context(
             "source_path": test.get("source_path"),
             "line": test.get("line"),
         }
-        for test in selected_tests
+        for test in tests[:max_tests]
     ]
 
     return {
@@ -158,6 +163,7 @@ def build_discovery_context(
         "modules": compact_modules,
         "public_api": analysis["public_api"],
         "symbols": compact_symbols,
+        "symbol_reference_index": symbol_reference_index,
         "tests": {
             "total_identified": len(tests),
             "included": len(compact_tests),
@@ -166,6 +172,7 @@ def build_discovery_context(
         "evidence_summary": {
             "total_symbols": len(symbols),
             "included_symbols": len(compact_symbols),
+            "omitted_symbols": len(symbols) - len(compact_symbols),
             "total_static_evidence_links": len(evidence_links),
             "symbols_with_static_references": sum(
                 1 for symbol in symbols
@@ -175,7 +182,7 @@ def build_discovery_context(
         },
         "discovery_constraints": [
             "Do not propose bug fixes as feature-development tasks.",
-            "Do not assume missing static references mean missing tests.",
+            "Do not assume that missing static references mean missing tests.",
             "Do not claim a feature is absent based only on static analysis.",
             "Verify proposed behaviour against source code and documentation.",
             "Require independently testable behaviour for every feature.",
@@ -221,13 +228,30 @@ def evaluate_feature_candidates(
             if isinstance(value, str) and value:
                 valid_module_refs.add(value)
 
-    valid_symbol_refs = {
-        symbol.get("qualified_name")
-        for symbol in symbols
-        if isinstance(symbol, Mapping)
-        and isinstance(symbol.get("qualified_name"), str)
-        and symbol.get("qualified_name")
-    }
+    reference_index = discovery_context.get("symbol_reference_index")
+
+    # Support older saved discovery contexts without the complete index.
+    if reference_index is None:
+        valid_symbol_refs = {
+            symbol.get("qualified_name")
+            for symbol in symbols
+            if isinstance(symbol, Mapping)
+            and isinstance(symbol.get("qualified_name"), str)
+            and symbol.get("qualified_name")
+        }
+    else:
+        if (
+            not isinstance(reference_index, list)
+            or not all(
+                isinstance(value, str) and value
+                for value in reference_index
+            )
+        ):
+            raise FeatureDiscoveryError(
+                "Discovery context has an invalid symbol reference index."
+            )
+
+        valid_symbol_refs = set(reference_index)
 
     ids = [
         item.get("id")
