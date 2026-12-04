@@ -22,6 +22,11 @@ from specmill.repository import (
     verify_repository,
 )
 
+from specmill.harbor_validation import (
+    HarborValidationError,
+    validate_harbor_task,
+)
+
 
 DEFAULT_REMOTE = "https://github.com/pallets/click.git"
 
@@ -60,6 +65,29 @@ def build_parser() -> argparse.ArgumentParser:
     capabilities_parser = subparsers.add_parser(
         "capabilities",
         help="Build a capability inventory and static test-evidence map.",
+    )
+
+    harbor_parser = subparsers.add_parser(
+        "harbor-validate",
+        help="Run Harbor NOP and Oracle validation for a task package.",
+    )
+    harbor_parser.add_argument(
+        "--task",
+        required=True,
+        type=Path,
+        help="Path to the generated Harbor task package.",
+    )
+    harbor_parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="New or empty evidence directory outside the task package.",
+    )
+    harbor_parser.add_argument(
+        "--timeout-seconds",
+        type=int,
+        default=1800,
+        help="Maximum runtime for each Harbor agent run.",
     )
 
     for command_parser in (
@@ -132,6 +160,20 @@ def main() -> int:
 
     parser = build_parser()
     args = parser.parse_args()
+
+    if args.command == "harbor-validate":
+        try:
+            report = validate_harbor_task(
+                task_dir=args.task,
+                output_dir=args.output,
+                timeout_seconds=args.timeout_seconds,
+            )
+        except (HarborValidationError, OSError) as exc:
+            print(f"HARBOR VALIDATION FAILED: {exc}", file=sys.stderr)
+            return 1
+
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if report["qualified"] else 1
 
     if args.command == "verify":
         try:
