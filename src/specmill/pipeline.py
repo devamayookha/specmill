@@ -349,3 +349,192 @@ def run_candidate_pipeline(
     _write_json(output / "pipeline-summary.json", result)
 
     return result
+
+def run_proposal_pipeline(
+    repository_path: str | Path,
+    base_commit: str,
+    expected_remote: str,
+    output_dir: str | Path,
+    provider: Any,
+    candidate_count: int = 10,
+    timeout_seconds: int = 1800,
+) -> dict[str, Any]:
+    """Generate feature proposals from repository evidence and evaluate them.
+
+    This stage does not claim behavioural novelty, generate implementations,
+    or create Harbor task packages.
+    """
+    from specmill.proposal_generation import generate_feature_proposals
+
+    try:
+        verification = verify_repository(
+            repository_path=repository_path,
+            base_commit=base_commit,
+            expected_remote=expected_remote,
+        )
+    except Exception as exc:
+        raise PipelineError(
+            f"Repository verification failed: {exc}"
+        ) from exc
+
+    output = Path(output_dir).expanduser().resolve()
+
+    try:
+        output.relative_to(verification.root)
+    except ValueError:
+        pass
+    else:
+        raise PipelineError(
+            "Pipeline evidence must be outside the target repository."
+        )
+
+    output.mkdir(parents=True, exist_ok=True)
+
+    repository_evidence = {
+        "name": verification.root.name,
+        "root": str(verification.root),
+        "remote": verification.origin_url,
+        "base_commit": verification.base_commit,
+        "head_commit": verification.head_commit,
+        "working_tree_clean": verification.working_tree_clean,
+    }
+
+    _write_json(
+        output / "repository-verification.json",
+        repository_evidence,
+    )
+
+    baseline = run_baseline(
+        repository_path=verification.root,
+        base_commit=base_commit,
+        output_dir=output / "baseline",
+        expected_remote=expected_remote,
+        timeout_seconds=timeout_seconds,
+    )
+
+    baseline_data = asdict(baseline)
+    _write_json(output / "baseline-report.json", baseline_data)
+
+    if baseline.status != "PASS" or not baseline.repository_clean_after:
+        raise PipelineError(
+            f"Baseline did not pass: status={baseline.status}. "
+            "Proposal generation stopped."
+        )
+
+    analysis = PythonRepositoryAdapter().analyze(verification.root)
+    analysis_data = analysis.to_dict()
+    _write_json(output / "repository-analysis.json", analysis_data)
+
+    inventory = build_capability_inventory(analysis)
+    inventory_data = inventory.to_dict()
+    _write_json(output / "capability-inventory.json", inventory_data)
+
+    discovery_context = build_discovery_context(
+        analysis=analysis_data,
+        inventory=inventory_data,
+        repository=repository_evidence,
+    )
+    _write_json(output / "discovery-context.json", discovery_context)
+
+    proposals = generate_feature_proposals(
+        provider=provider,
+        discovery_context=discovery_context,
+        candidate_count=candidate_count,
+        id_prefix="AUTO",
+    )
+    _write_json(output / "generated-proposals.json", proposals)
+
+    evaluation = evaluate_feature_candidates(
+        candidates=proposals,
+        discovery_context=discovery_context,
+    )
+    _write_json(output / "candidate-evaluation.json", evaluation)
+
+    evaluated = evaluation.get("candidates")
+
+    if not isinstance(evaluated, list):
+        raise PipelineError(
+            "Structural evaluator returned an invalid result."
+        )
+
+    proposal_ids = [item["id"] for item in proposals]
+    evaluation_by_id = {}
+
+    for item in evaluated:
+        candidate_id = item.get("id")
+
+        if candidate_id not in proposal_ids:
+            raise PipelineError(
+                f"Evaluator returned unknown candidate: {candidate_id}"
+            )
+
+        if candidate_id in evaluation_by_id:
+            raise PipelineError(
+                f"Evaluator duplicated candidate: {candidate_id}"
+            )
+
+        evaluation_by_id[candidate_id] = item
+
+    if set(evaluation_by_id) != set(proposal_ids):
+        raise PipelineError(
+            "Evaluator did not return results for every generated proposal."
+        )
+
+    candidate_results = []
+
+    for proposal_id in proposal_ids:
+        item = evaluation_by_id[proposal_id]
+
+        candidate_results.append({
+            "candidate_id": proposal_id,
+            "title": item.get("title"),
+            "structural_status": item.get("status"),
+            "issues": item.get("issues", []),
+            "behavioural_novelty_proven": False,
+            "semantic_distinctness_proven": False,
+            "reference_implementation_generated": False,
+            "task_package_generated": False,
+        })
+
+    eligible = sum(
+        item["structural_status"] == READY_STATUS
+        for item in candidate_results
+    )
+
+    rejected = len(candidate_results) - eligible
+
+    if eligible == 0:
+        status = "BLOCKED_NO_QUALIFIED_PROPOSALS"
+    elif rejected:
+        status = "COMPLETED_WITH_REJECTED_PROPOSALS"
+    else:
+        status = "PROPOSALS_STRUCTURALLY_QUALIFIED"
+
+    result = {
+        "schema_version": "1.0",
+        "pipeline": "autonomous_feature_proposal_generation",
+        "status": status,
+        "repository": repository_evidence,
+        "model_provider": type(provider).__name__,
+        "baseline_status": baseline.status,
+        "candidate_summary": {
+            "generated": len(proposals),
+            "structurally_qualified": eligible,
+            "rejected": rejected,
+            "behaviourally_validated": 0,
+            "semantically_distinct": 0,
+            "reference_implementations_generated": 0,
+            "task_packages_generated": 0,
+        },
+        "candidates": candidate_results,
+        "limitations": [
+            "Structural acceptance does not establish behavioural novelty.",
+            "Structural acceptance does not establish semantic distinctness.",
+            "A mock provider is not evidence of live model generation.",
+            "Reference implementations and tests are not generated by this stage.",
+            "Harbor task packages are not generated by this stage.",
+        ],
+    }
+
+    _write_json(output / "pipeline-summary.json", result)
+    return result
