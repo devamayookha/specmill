@@ -121,6 +121,8 @@ def test_qualify_mode_accepts_expected_harbor_evidence(agent):
         trial_result=trial,
         trial_reward=reward,
         verifier_summary=summary,
+        expected_feature_count=8,
+        expected_regression_count=7,
     )
 
     assert report["status"] == "PASS"
@@ -141,29 +143,23 @@ def test_nop_rejects_a_feature_test_that_passes():
         trial_result=trial,
         trial_reward=reward,
         verifier_summary=summary,
+        expected_feature_count=8,
+        expected_regression_count=7,
     )
 
     assert report["status"] == "FAIL"
     assert report["checks"]["feature_suite_met_expectation"] is False
 
 
-def test_reward_must_match_job_and_trial_results():
-    job, trial, reward, summary = _mode_evidence("oracle")
+def test_reward_must_match_job_and_trial_results(tmp_path):
+    _, trial, _, _ = _mode_evidence("oracle")
     trial["verifier_result"]["rewards"]["reward"] = 0.5
+    verifier = tmp_path / "verifier"
+    verifier.mkdir()
+    (verifier / "reward.txt").write_text("1.0\\n", encoding="utf-8")
 
-    report = validation._qualify_mode(
-        agent="oracle",
-        process_exit_code=0,
-        job_result=job,
-        trial_result=trial,
-        trial_reward=reward,
-        verifier_summary=summary,
-    )
-
-    # The caller cross-checks verifier/reward.txt against the trial result.
-    # Here the deliberately inconsistent trial result also fails the agent gate.
-    assert report["status"] == "PASS"  # reward.txt value supplied to the gate
-    assert report["checks"]["job_trial_rewards_match_expectation"] is True
+    with pytest.raises(validation.HarborValidationError, match="disagrees"):
+        validation._read_trial_reward(verifier.parent, trial)
 
 
 def test_extract_job_reward_uses_nested_metrics_shape():
