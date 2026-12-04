@@ -1,544 +1,191 @@
-# SpecMill — System Architecture
+# SpecMill architecture (draft v0.1)
 
-**Project:** Innodata AI Hackathon 2026  
-**Track:** Track 1 — Coding Task Factory  
-**Project repository:** https://github.com/devamayookha/specmill
-**Target repository:** `pallets/click`  
-**Target version:** Click 8.5.1  
-**Base commit:** `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`  
-**Architecture status:** Proposed — implementation pending.
+Status: **draft for team review.** Items marked *(verify)* are assumptions to
+confirm against the Hack2skill dashboard or the Harbor docs. Items marked
+*(proposal)* are open for the team to change.
 
----
+## 1. Goal
 
-# 1. Architecture Objective
+SpecMill is a reusable pipeline that takes an existing open-source repository
+(first target: **Click 8.5.1 at commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`**)
+and produces **five distinct, validated feature-development tasks** in Harbor
+format. The deliverable is the pipeline, not five hand-written tasks.
 
-SpecMill is a reusable automated software-engineering task factory.
+Each task package contains:
 
-Its purpose is to analyse an existing software repository and generate realistic, distinct and verifiable feature-development tasks.
+- `instruction.md` - clear feature requirements
+- a working reference implementation (the "oracle" solution)
+- feature tests and regression tests
+- environment and metadata (Dockerfile, `task.toml`)
 
-The factory must automate the process rather than depend on manually handcrafted task packages.
+Validation uses Harbor: the oracle must pass, a do-nothing baseline must fail,
+and existing behaviour must not regress.
 
-Each generated task must contain:
+## 2. Pipeline overview
 
-1. Clear, achievable feature requirements.
-2. A reference implementation.
-3. New feature tests.
-4. Existing regression-test references.
-5. A runnable task environment.
-6. Harbor-compatible metadata and validation.
-
-The first demonstration will use Click 8.5.1. However, repository-specific operations must be separated from the general task-factory logic.
-
-The architecture must support reuse without unnecessarily expanding the first prototype beyond the competition's scope.
-
-# 2. High-Level Architecture
-
-```text
-                    USER INPUT
-                        |
-                        v
-                 FACTORY CLI
-                        |
-                        v
-              REPOSITORY MANAGER
-                        |
-                        v
-               REPOSITORY ADAPTER
-                        |
-                        v
-                BASELINE CHECK
-                        |
-                        v
-                REPOSITORY ANALYSIS
-                        |
-                        v
-              REAL-WORLD SCENARIO
-                   DISCOVERY
-                        |
-                        v
-              FEATURE CANDIDATE
-                  GENERATION
-                        |
-                        v
-              DISTINCTNESS REVIEW
-                        |
-                        v
-                TASK SELECTION
-                        |
-                        v
-              TASK PACKAGE GENERATION
-                        |
-              +---------+---------+
-              |         |         |
-              v         v         v
-         Requirements Solution  Tests
-              |         |         |
-              +---------+---------+
-                        |
-                        v
-                PACKAGE ASSEMBLY
-                        |
-                        v
-                 QUALITY GATES
-                        |
-                        v
-                HARBOR VALIDATION
-                   /         \
-                  v           v
-                 NOP        ORACLE
-                  \           /
-                   \         /
-                    v       v
-               VALIDATION REPORT
-                        |
-                        v
-                FIVE TASK PACKAGES
+```mermaid
+flowchart TD
+    R[Click repo @ pinned commit] --> S0[0 analyze]
+    S0 --> A[repo_analysis.json]
+    A --> S1[1 specgen]
+    B[feature briefs from team audit] --> S1
+    S1 --> SP[specs/ID.json]
+    SP --> G1{gates G1-G2}
+    G1 --> S2[2 instruction]
+    G1 --> S3[3 solution]
+    G1 --> S4[4 tests]
+    S2 --> S5[5 package]
+    S3 --> S5
+    S4 --> S5
+    S5 --> T[tasks/ID/ Harbor folder]
+    T --> S6[6 validate with Harbor]
+    S6 --> E[evidence/ID/]
+    E --> S7[7 report]
+    S7 --> SUM[evidence/summary.md]
 ```
 
-# 3. Architectural Components
+Every stage reads and writes **files** (the contracts in section 4). That lets
+three people build stages in parallel and lets any stage be re-run on its own.
 
-## 3.1 Factory CLI and Configuration
+## 3. Stages, owners and status
 
-**Purpose:** Provide a repeatable way to execute the factory.
+Owners follow the split Deva proposed; items marked *(proposal)* were not
+explicitly assigned.
 
-Responsibilities:
+| # | Stage | Input | Output | Owner | Status |
+|---|---|---|---|---|---|
+| 0 | analyze | repo path | `repo_analysis.json/.md` | Kanisha | done (PR #1) |
+| 1 | specgen | analysis + feature brief | `specs/<id>.json` | Deva | todo |
+| 2 | instruction | spec | `instruction.md` | Deva | todo |
+| 3 | solution | spec + repo | `solution/patch.diff`, `solve.sh` | Kanisha | todo |
+| 4 | tests | spec + repo | `tests/` feature and regression tests | Harshan | todo |
+| 5 | package | stages 2-4 | `tasks/<id>/` Harbor folder | Kanisha *(proposal)* | todo |
+| 6 | validate | task folder | logs + `results.json` | Harshan | todo |
+| 7 | report | all results | `evidence/summary.md` | Harshan + Deva *(proposal)* | todo |
+| - | orchestrator CLI | all stages | one command runs everything | Kanisha | todo |
 
-- Accept repository location and configuration.
-- Identify the selected repository and base commit.
-- Accept the required task count.
-- Specify the output directory.
-- Load model configuration securely.
-- Start and coordinate the generation pipeline.
+## 4. Data contracts
 
-Proposed input:
+### 4.1 Feature spec: `specs/<id>.json`
 
-- Local repository path.
-- Repository identification.
-- Base commit SHA.
-- Number of tasks to generate.
-- Output location.
-- Model configuration, when required.
-
-The first prototype will prioritise a command-line interface.
-
-A web dashboard is optional and must not delay the working pipeline.
-
-## 3.2 Repository Manager
-
-**Purpose:** Manage the target repository and preserve baseline integrity.
-
-Responsibilities:
-
-- Check repository identity.
-- Verify Git availability.
-- Inspect the working-tree state.
-- Check out the pinned base commit in an isolated working copy.
-- Record the full commit SHA.
-- Ensure tasks are generated independently.
-- Preserve the original repository without unintended modifications.
-
-Each generated task must start from the same original base commit.
-
-No generated task may inherit another task's implementation.
-
-## 3.3 Repository Adapter and Analyzer
-
-**Purpose:** Understand the target repository.
-
-The general factory must not depend on Click-specific source paths or assumptions.
-
-A repository adapter provides repository-specific information and operations.
-
-Proposed adapter responsibilities:
-
-- Identify programming language and package manager.
-- Identify the repository's test runner.
-- Inspect source-code structure.
-- Identify important modules and public APIs.
-- Inspect existing tests.
-- Identify existing capabilities.
-- Provide commands for installing dependencies and running tests.
-
-The first implementation will be a Click adapter.
-
-The adapter contract should allow other compatible repository adapters to be added later.
-
-## 3.4 Baseline Validator
-
-**Purpose:** Establish that the selected starting repository is valid before task generation.
-
-Responsibilities:
-
-- Verify the pinned base commit.
-- Ensure the starting repository is unmodified.
-- Install the required dependencies.
-- Run the repository's existing test suite.
-- Preserve baseline test logs.
-- Stop generation if the baseline is invalid.
-
-For Click, the target execution environment must use Python and pytest.
-
-The previously recorded Windows baseline result is useful evidence, but Docker-based validation must also be established.
-
-## 3.5 Real-World Scenario and Feature Discovery
-
-**Purpose:** Identify meaningful software-development opportunities.
-
-The system must not invent feature requests without understanding the repository and the practical problem being addressed.
-
-Candidate discovery should consider:
-
-- Actual developer workflows.
-- User or application requirements.
-- Missing capabilities in the selected baseline.
-- Relevant existing source-code abstractions.
-- Existing issues, documentation and development patterns where useful.
-- Architectural feasibility.
-
-Every accepted candidate should explain:
-
-1. Who needs the feature?
-2. What practical problem are they facing?
-3. What does the existing repository fail to provide?
-4. What new behaviour is required?
-5. Why is the feature appropriate for this repository?
-6. How can its behaviour be tested?
-
-Candidates must represent legitimate feature development or changes to existing behaviour.
-
-Bug-fix tasks are excluded.
-
-## 3.6 Feature Candidate Evaluation and Distinctness
-
-**Purpose:** Select five substantively different task candidates.
-
-Evaluation dimensions:
-
-- Practical usefulness.
-- Feature novelty at the pinned baseline.
-- Architectural fit.
-- Implementation feasibility.
-- Independent testability.
-- Regression risk.
-- Behavioural distinctness.
-
-The system must identify overlapping candidates before final selection.
-
-Changing names, descriptions or scenarios alone does not establish meaningful variation.
-
-The final five tasks should differ in their actual behaviours, rules, constraints or interactions.
-
-Semantic distinctness requires reasoned evaluation and supporting evidence. It cannot be guaranteed by simple string comparison.
-
-## 3.7 Task Generator
-
-**Purpose:** Turn an approved feature candidate into a complete task package.
-
-The task generator must produce three fundamental elements.
-
-### A. Requirements
-
-- Real-world development scenario.
-- Feature objective.
-- Functional behaviour.
-- Acceptance criteria.
-- Input and output expectations.
-- Relevant constraints and edge cases.
-- Error behaviour.
-- Non-goals and scope boundaries.
-
-The instructions must be understandable to an AI coding agent without revealing the reference solution.
-
-### B. Reference Implementation
-
-- Implement the specified feature.
-- Follow the target repository's existing architecture.
-- Avoid unrelated refactoring.
-- Produce a reproducible patch against the base commit.
-- Verify that the patch applies cleanly.
-
-### C. Tests
-
-- New feature tests.
-- Positive and negative cases.
-- Relevant edge cases.
-- Existing regression-test references.
-- Test execution instructions.
-- Required Harbor test mappings.
-
-Tests must verify observable behaviour rather than merely checking internal implementation details.
-
-## 3.8 Package Builder
-
-**Purpose:** Assemble generated task components into the required Harbor-compatible directory structure.
-
-Expected structure:
-
-```text
-task_XX/
-├── instruction.md
-├── solution/
-│   └── patch.diff
-├── tests/
-│   ├── fail_to_pass.json
-│   ├── pass_to_pass.json
-│   └── ...
-├── environment/
-│   └── Dockerfile
-└── task.toml
+```json
+{
+  "id": "F1-short-name",
+  "title": "One-line feature title",
+  "summary": "2-4 sentences: what the user can do after this feature exists.",
+  "primary_files": ["src/click/<module>.py"],
+  "also_touches": [],
+  "public_api": [
+    {"module": "click", "name": "<name>", "kind": "function|class|option|flag",
+     "signature": "exact signature or CLI usage"}
+  ],
+  "acceptance_criteria": [
+    {"id": "AC1", "text": "Given ..., when ..., then ... (observable, testable)"}
+  ],
+  "edge_cases": ["..."],
+  "non_goals": ["..."],
+  "regression_scope": ["tests/test_<area>.py"],
+  "novelty_check": {
+    "existing_api_searched": ["git grep -n -i '<term>' -- src/click"],
+    "extensions_checked": ["<package>: <what it does / does not do>"]
+  }
+}
 ```
 
-The exact Harbor metadata schema and required fields must be verified against the selected Harbor version before implementation.
+Rules: every name a test will import must appear in `public_api`; every
+acceptance criterion must be checkable by a test without guessing a name.
 
-The builder must preserve repository licensing and record the full base commit SHA.
+### 4.2 Harbor task folder: `tasks/<id>/` *(verify against installed Harbor version)*
 
-## 3.9 Quality Gates
-
-**Owner:** Devamayookha
-
-**Purpose:** Prevent incomplete, invalid or inadequately verified task packages from being accepted.
-
-Quality Gates must inspect the complete package before Harbor validation.
-
-### Structural validation
-
-- Required files and directories exist.
-- Metadata is valid.
-- Base commit is recorded correctly.
-- Reference patch is present.
-- Dockerfile is present.
-- Test mappings are valid.
-- Required instructions are present.
-
-### Task-quality validation
-
-- Requirements are clear and achievable.
-- Real-world scenario is credible.
-- Feature is genuinely new at the selected baseline.
-- Task represents feature development rather than a bug fix.
-- Reference implementation corresponds to the specification.
-- Tests verify the specified behaviour.
-
-### Distinctness validation
-
-- Five candidates differ in actual behaviour.
-- Superficial wording variations are rejected.
-- Overlapping requirements are identified.
-- Each task is independently testable.
-
-### Evidence validation
-
-- Baseline results are recorded.
-- Feature-test results are recorded.
-- Regression-test results are recorded.
-- Reference patch application is recorded.
-- Harbor results are available.
-- Mutation-test results are retained.
-
-Quality Gates should return structured PASS, FAIL and REVIEW findings.
-
-Structural and objectively testable failures can be rejected automatically.
-
-Semantic novelty and meaningful variation must include evidence and may require human review. A validator must not claim to prove something it cannot reliably establish.
-
-## 3.10 Harbor Validator and Evidence Collector
-
-**Purpose:** Execute official task validation and preserve evidence.
-
-Required framework:
-
-Harbor 0.25.x.
-
-Required environment:
-
-- Docker.
-- Git.
-- Python.
-- Click dependencies.
-- pytest.
-- Harbor CLI.
-
-### NOP validation
-
-```bash
-harbor run -p <task_dir> -a nop -k 1 -o <out_dir> --no-delete -y
+```
+task.toml              metadata, timeouts, resources
+instruction.md         the feature requirements shown to the agent
+environment/Dockerfile Click pinned to the verified commit + pytest
+solution/solve.sh      applies the reference patch (the oracle)
+tests/test.sh          runs feature + regression tests, writes reward to
+                       /logs/verifier/reward.txt
 ```
 
-Expected reward: 0.0.
+### 4.3 Evidence: `evidence/<id>/`
 
-Feature tests must fail because the original repository does not contain the new feature. Existing regression tests should pass.
+`baseline.log`, `oracle.log`, `noop.log`, `stability.json` (repeat runs),
+`results.json` (gate-by-gate pass/fail), plus LLM call records (section 6).
 
-### Oracle validation
+## 5. Quality gates (what "valid and distinct" means)
 
-```bash
-harbor run -p <task_dir> -a oracle -k 1 -o <out_dir> --no-delete -y
-```
+Area diversity from the analyzer only spreads where we explore. **Behavioural
+distinctness is checked here, at feature level.**
 
-Expected reward: 1.0.
-
-The reference implementation is applied and all feature and regression tests must pass.
-
-### Mutation validation
-
-As an additional engineering check:
-
-- Deliberately remove or revert the feature implementation.
-- Run the feature tests again.
-- Confirm that they detect the missing behaviour.
-- Record the result.
-
-### Evidence collection
-
-Preserve:
-
-- Test execution logs.
-- Harbor NOP results.
-- Harbor Oracle results.
-- Docker build results.
-- Failure cases.
-- Mutation-test results.
-- Execution metrics.
-- Documented manual corrections.
-
-# 4. Core Data Flow
-
-The proposed flow between components is:
-
-| Stage | Input | Output |
+| Gate | Check | Where |
 |---|---|---|
-| CLI | User configuration | Factory configuration |
-| Repository Manager | Repository path and commit | Verified working copy |
-| Repository Adapter | Working copy | Repository profile |
-| Baseline Validator | Repository profile | Baseline report |
-| Feature Discovery | Repository profile and source evidence | Feature candidates |
-| Distinctness Evaluator | Candidate set | Ranked and reviewed candidates |
-| Task Generator | Approved candidate | Requirements, patch and tests |
-| Package Builder | Task components | Harbor task directory |
-| Quality Gates | Generated package | Quality report |
-| Harbor Validator | Accepted task package | NOP and Oracle results |
-| Evidence Collector | Validation outputs | Final validation report |
+| G1 | spec passes schema; every criterion has an id; `novelty_check` filled in | specgen |
+| G2 | **distinctness across specs:** different primary file or different public API names; acceptance-criteria overlap below a threshold *(proposal: 0.4 word-set overlap)* | specgen |
+| G3 | **no underspecification:** every new name imported by tests appears in `instruction.md`; instruction contains no solution code | package |
+| G4 | **baseline:** feature tests FAIL and regression tests PASS on unmodified Click | validate |
+| G5 | **oracle:** all tests PASS with the reference patch applied | validate |
+| G6 | **stability:** oracle run 3 times gives identical results | validate |
+| G7 | **no-op agent fails** in Harbor | validate |
+| G8 | **pipeline repeatability:** re-running from the same specs and recorded LLM outputs gives byte-identical task folders | orchestrator |
 
-# 5. Proposed Module Interfaces
+A task counts as **done** only when G1-G8 pass and the evidence is committed.
 
-Modules should exchange structured data instead of depending on each other's internal implementation.
+## 6. LLM use and repeatability *(proposal)*
 
-The following names and structures are proposed contracts, not existing code.
+LLM calls are allowed in stages 1, 2 (polish only), 3 and 4. To keep the pipeline
+repeatable and auditable:
 
-## Repository Profile
+- all calls go through one wrapper (`llm.py`) that records model, parameters,
+  prompt and response under `evidence/<id>/llm_calls/`;
+- a **replay mode** reuses recorded responses by prompt hash, so a re-run needs
+  no model access and produces identical output (this is what G8 tests);
+- stage 3 runs a bounded repair loop (max 3 attempts): generate patch, run
+  tests, feed failures back, stop on pass or on the attempt limit.
 
-```json
-{
-  "repository": "pallets/click",
-  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
-  "language": "python",
-  "test_runner": "pytest",
-  "adapter": "click"
-}
+Model access is **not confirmed yet** (organiser credentials not received).
+
+## 7. Build order (vertical slice first)
+
+Time is short (submission target Dec 5, official deadline Dec 6, 11:55 PM IST),
+so build **one task end to end before widening**.
+
+1. **Tonight:** lock the final five features (Deva leads; use section 4.1 and the
+   `novelty_check` fields). Harshan confirms Docker and Harbor run a trivial task
+   on Click with the oracle passing. Kanisha writes the spec schema check and the
+   orchestrator skeleton.
+2. **Dec 5 morning:** push feature F1 through stages 1-7 and Harbor validation.
+   Fix the contracts where reality disagrees with this document.
+3. **Dec 5 afternoon:** run F2-F5 through the same pipeline; collect evidence.
+4. **Dec 5 evening:** PPT, demo video, submit.
+5. **Dec 6:** buffer only.
+
+## 8. Fallback if model access never arrives *(decision for Deva)*
+
+Stages 1, 3 and 4 would take human-written inputs (`specs/`, `seed/patches/`,
+`seed/tests/`) while the pipeline still automates analysis, rendering,
+packaging, validation and evidence. This is weaker for the "automated factory"
+claim and must be described honestly in the PPT. Decide by **Dec 5 morning**.
+
+## 9. Open decisions
+
+1. The final five features and the primary file for each (spread them: four of
+   the current candidates would mostly edit `core.py`).
+2. Model access: has anyone received organiser credentials? Which provider and
+   limits? Does the hackathon allow other providers? *(verify rules)*
+3. Harbor: installed version, exact commands for oracle and no-op runs, and
+   whether Docker builds may use the network to clone Click. *(verify)*
+4. Exact submission format and required files on the dashboard. *(verify)*
+5. Packaging owner (stage 5) and report owner (stage 7).
+
+## 10. Proposed repo layout
+
 ```
-
-## Feature Candidate
-
-```json
-{
-  "candidate_id": "candidate_01",
-  "title": "Feature title",
-  "real_world_scenario": "Practical software-development context",
-  "problem": "Problem being addressed",
-  "proposed_behaviour": "Expected new behaviour",
-  "acceptance_criteria": [],
-  "affected_areas": [],
-  "novelty_evidence": [],
-  "distinctness_notes": [],
-  "status": "pending_review"
-}
+src/specmill/
+  analyze_repo.py repro_check.py compare_evidence.py   (exist)
+  specgen.py render_instruction.py solvegen.py testgen.py
+  package_task.py validate.py llm.py cli.py            (todo)
+specs/        feature specs (one JSON per task)
+tasks/        generated Harbor task folders
+evidence/     per-task logs, results, LLM call records
+docs/         this document, analyzer evidence
+tests/        pipeline tests
 ```
-
-## Quality Report
-
-```json
-{
-  "task_id": "task_01",
-  "structural_validation": "PASS",
-  "requirement_validation": "REVIEW",
-  "distinctness_validation": "REVIEW",
-  "test_validation": "PENDING",
-  "harbor_validation": "PENDING",
-  "overall_status": "REVIEW",
-  "findings": []
-}
-```
-
-Final schemas will be defined in the implementation and validated consistently across modules.
-
-# 6. Team Responsibilities
-
-The following is the proposed division of ownership. It should be confirmed by the team before implementation.
-
-| Team member | Primary ownership |
-|---|---|
-| Kanisha — Team Lead | Factory orchestration, repository analysis integration, feature discovery, model integration and task-generation coordination. |
-| Devamayookha | Quality Gates, requirements traceability, package-quality evaluation, task-distinctness review and integration coordination. |
-| Harshan | Feature-test and regression-test validation, Docker environment, Harbor integration and validation evidence. |
-
-Ownership does not mean isolated development.
-
-All components must follow shared interfaces and undergo integration testing.
-
-# 7. Engineering Principles
-
-1. Repository-independent factory architecture.
-2. Repository-specific logic isolated behind adapters.
-3. Clean, reproducible starting commits.
-4. Independent task generation.
-5. Realistic feature-development scenarios.
-6. Behaviour-focused requirements.
-7. Reference implementations that apply cleanly.
-8. Tests that detect missing or incorrect functionality.
-9. Existing regression behaviour protected.
-10. Meaningful task variation supported by evidence.
-11. Automated quality gates.
-12. Harbor-compatible validation.
-13. Reproducible execution and evidence collection.
-14. Secure handling of model credentials.
-15. No unsupported claims about automation or novelty.
-
-# 8. Explicit Scope Decisions
-
-For the initial competition prototype:
-
-- Implement the factory in Python.
-- Use Click 8.5.1 as the first repository adapter.
-- Prioritise command-line execution.
-- Generate five distinct tasks.
-- Use the repository's own language and pytest environment for generated tasks.
-- Use Harbor 0.25.x for task validation.
-- Keep model integration behind a configurable interface.
-- Do not make a web dashboard a prerequisite.
-- Do not introduce additional frameworks unless they solve a demonstrated requirement.
-
-Future repository adapters can be added without redesigning the entire factory, but the initial prototype must first demonstrate reliable operation on the selected repository.
-
-# 9. Definition of Done
-
-The architecture is considered successfully implemented only when:
-
-1. The factory accepts the selected repository and base commit.
-2. The baseline is verified.
-3. Repository analysis produces useful evidence.
-4. Realistic feature candidates are generated.
-5. Five substantively different candidates are selected.
-6. Each candidate produces a complete task package.
-7. Quality Gates assess every package.
-8. All five packages have the required Harbor structure.
-9. NOP validation produces the expected 0.0 reward.
-10. Oracle validation produces the expected 1.0 reward.
-11. Feature-removal checks demonstrate test sensitivity.
-12. Logs and validation evidence are preserved.
-13. The pipeline can be executed again from a clean starting state.
-14. The end-to-end demonstration can be reproduced.
-
----
-
-**Architecture status:** Proposed.
-
-**Next milestone:** Confirm team interfaces and implement the repository-to-task pipeline incrementally.
