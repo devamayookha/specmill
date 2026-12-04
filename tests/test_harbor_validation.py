@@ -156,7 +156,7 @@ def test_reward_must_match_job_and_trial_results(tmp_path):
     trial["verifier_result"]["rewards"]["reward"] = 0.5
     verifier = tmp_path / "verifier"
     verifier.mkdir()
-    (verifier / "reward.txt").write_text("1.0\\n", encoding="utf-8")
+    (verifier / "reward.txt").write_text("1.0\n", encoding="utf-8")
 
     with pytest.raises(validation.HarborValidationError, match="disagrees"):
         validation._read_trial_reward(verifier.parent, trial)
