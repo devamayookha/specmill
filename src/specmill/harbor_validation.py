@@ -342,6 +342,8 @@ def _qualify_mode(
     trial_result: dict[str, Any],
     trial_reward: float,
     verifier_summary: dict[str, Any],
+    expected_feature_count: int,
+    expected_regression_count: int,
 ) -> dict[str, Any]:
     stats = job_result.get("stats")
     completed = stats.get("n_completed_trials") if isinstance(stats, dict) else None
@@ -388,6 +390,10 @@ def _qualify_mode(
         abs(job_reward - trial_reward) <= 1e-9
         and abs(trial_reward - expected_reward) <= 1e-9
     )
+    manifest_counts_match = (
+        feature["total"] == expected_feature_count
+        and regression["total"] == expected_regression_count
+    )
     passed = (
         process_exit_code == 0
         and completed == 1
@@ -395,6 +401,7 @@ def _qualify_mode(
         and regression_pass
         and feature_pass
         and reward_consistent
+        and manifest_counts_match
     )
 
     agent_info = trial_result.get("agent_info")
@@ -419,6 +426,7 @@ def _qualify_mode(
             "regression_suite_passed": regression_pass,
             "feature_suite_met_expectation": feature_pass,
             "job_trial_rewards_match_expectation": reward_consistent,
+            "test_counts_match_manifests": manifest_counts_match,
             "agent_identity_matches": actual_agent == agent,
         },
         "status": "PASS" if passed else "FAIL",
@@ -471,6 +479,8 @@ def _run_mode(
             trial_result=trial_result,
             trial_reward=trial_reward,
             verifier_summary=summary,
+            expected_feature_count=len(package["feature_node_ids"]),
+            expected_regression_count=len(package["regression_node_ids"]),
         )
         report.update({
             "job_result_file": str(job_path),
