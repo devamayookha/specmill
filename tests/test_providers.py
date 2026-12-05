@@ -90,7 +90,11 @@ def test_claude_code_cli_provider_uses_headless_mode_and_stdin():
     def fake_runner(command, **kwargs):
         observed["command"] = command
         observed["kwargs"] = kwargs
-        return subprocess.CompletedProcess(command, 0, stdout='{"ok": true}', stderr="")
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps({
+            "type": "result", "subtype": "success", "is_error": False,
+            "result": '{"ok": true}', "duration_ms": 42, "num_turns": 1,
+            "total_cost_usd": 0.0
+        }), stderr="")
 
     provider = ClaudeCodeCLIProvider(
         model="sonnet",
@@ -101,11 +105,15 @@ def test_claude_code_cli_provider_uses_headless_mode_and_stdin():
     command = observed["command"]
     kwargs = observed["kwargs"]
     assert command[:3] == ["claude", "-p", "--output-format"]
+    assert command[command.index("--output-format") + 1] == "json"
+    assert "--bare" in command
+    assert "--model" in command and command[command.index("--model") + 1] == "sonnet"
     assert "--tools" in command and command[command.index("--tools") + 1] == ""
     assert "--max-turns" in command and command[command.index("--max-turns") + 1] == "1"
     assert kwargs["input"] == 'produce {"ok": true}'
     assert kwargs["env"]["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "2048"
     assert kwargs["timeout"] == 600
+    assert provider.last_run["num_turns"] == 1
 
 
 def test_claude_code_provider_reports_missing_binary():
@@ -135,3 +143,37 @@ def test_provider_selector_rejects_unknown_backend():
 
     with pytest.raises(ProviderError, match="Unsupported SPECMILL_PROVIDER"):
         provider_from_environment({"SPECMILL_PROVIDER": "unknown"})
+
+
+
+def test_claude_code_provider_rejects_error_envelope():
+    import subprocess
+
+    from specmill.providers import ClaudeCodeCLIProvider
+
+    def fake_runner(command, **kwargs):
+        return subprocess.CompletedProcess(
+            command, 0,
+            stdout=json.dumps({
+                "type": "result", "subtype": "error", "is_error": True,
+                "result": "authentication required"
+            }),
+            stderr=""
+        )
+
+    provider = ClaudeCodeCLIProvider(runner=fake_runner)
+    with pytest.raises(ProviderError, match="authentication required"):
+        provider.generate("prompt")
+
+
+def test_claude_code_provider_rejects_invalid_envelope():
+    import subprocess
+
+    from specmill.providers import ClaudeCodeCLIProvider
+
+    def fake_runner(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, stdout="not json", stderr="")
+
+    provider = ClaudeCodeCLIProvider(runner=fake_runner)
+    with pytest.raises(ProviderError, match="invalid JSON envelope"):
+        provider.generate("prompt")
