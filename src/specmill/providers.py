@@ -27,7 +27,7 @@ class ClaudeCodeCLIProvider:
         binary: str = "claude",
         model: str = "",
         timeout_seconds: float = 600,
-        max_output_tokens: int = 8192,
+        max_output_tokens: int = 16000,
         runner=None,
     ):
         if not binary.strip():
@@ -48,7 +48,7 @@ class ClaudeCodeCLIProvider:
         values = os.environ if environ is None else environ
         try:
             timeout = float(values.get("SPECMILL_CLAUDE_TIMEOUT", "600"))
-            max_tokens = int(values.get("SPECMILL_CLAUDE_MAX_OUTPUT_TOKENS", "8192"))
+            max_tokens = int(values.get("SPECMILL_CLAUDE_MAX_OUTPUT_TOKENS", "16000"))
         except ValueError as exc:
             raise ProviderError("Invalid Claude Code timeout or output-token configuration.") from exc
         return cls(
@@ -69,7 +69,7 @@ class ClaudeCodeCLIProvider:
             "--output-format", "json",
             "--tools", "",
             "--max-turns", "1",
-            "--bare",
+            "--no-session-persistence",
         ]
         if self.model:
             command.extend(["--model", self.model])
