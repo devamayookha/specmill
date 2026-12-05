@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import time
@@ -16,7 +15,6 @@ from collections.abc import Mapping
 
 class ProviderError(RuntimeError):
     """Raised when an AI provider cannot produce a valid response."""
-
 
 
 class ClaudeCodeCLIProvider:
@@ -43,6 +41,7 @@ class ClaudeCodeCLIProvider:
         self.timeout_seconds = timeout_seconds
         self.max_output_tokens = max_output_tokens
         self.runner = runner or subprocess.run
+        self.last_run: dict[str, object] = {}
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None):
@@ -67,11 +66,10 @@ class ClaudeCodeCLIProvider:
         command = [
             self.binary,
             "-p",
-            "--output-format", "text",
+            "--output-format", "json",
             "--tools", "",
             "--max-turns", "1",
-            "--disable-slash-commands",
-            "Use the complete task and context provided on standard input. Return only the requested output.",
+            "--bare",
         ]
         if self.model:
             command.extend(["--model", self.model])
@@ -110,10 +108,33 @@ class ClaudeCodeCLIProvider:
                 f"Claude Code exited with status {result.returncode}: {detail}"
             )
 
-        response = (result.stdout or "").strip()
-        if not response:
+        raw = (result.stdout or "").strip()
+        if not raw:
             raise ProviderError("Claude Code returned an empty response.")
-        return response
+
+        try:
+            envelope = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ProviderError("Claude Code returned an invalid JSON envelope.") from exc
+
+        if not isinstance(envelope, dict):
+            raise ProviderError("Claude Code returned an invalid response envelope.")
+
+        response = envelope.get("result")
+        if envelope.get("is_error") is True:
+            detail = str(response or envelope.get("error") or "unspecified CLI error")[-500:]
+            raise ProviderError(f"Claude Code reported an error: {detail}")
+
+        if not isinstance(response, str) or not response.strip():
+            raise ProviderError("Claude Code response envelope contains no result text.")
+
+        self.last_run = {
+            "duration_ms": envelope.get("duration_ms"),
+            "num_turns": envelope.get("num_turns"),
+            "total_cost_usd": envelope.get("total_cost_usd"),
+            "is_error": False,
+        }
+        return response.strip()
 
 
 def provider_from_environment(environ: Mapping[str, str] | None = None):
