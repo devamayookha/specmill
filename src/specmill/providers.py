@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -13,6 +16,119 @@ from collections.abc import Mapping
 
 class ProviderError(RuntimeError):
     """Raised when an AI provider cannot produce a valid response."""
+
+
+
+class ClaudeCodeCLIProvider:
+    """Use an authenticated Claude Code CLI in non-interactive, tool-disabled mode."""
+
+    provider_name = "claude-code"
+
+    def __init__(
+        self,
+        binary: str = "claude",
+        model: str = "",
+        timeout_seconds: float = 600,
+        max_output_tokens: int = 8192,
+        runner=None,
+    ):
+        if not binary.strip():
+            raise ProviderError("A Claude Code executable is required.")
+        if timeout_seconds <= 0:
+            raise ProviderError("timeout_seconds must be positive.")
+        if max_output_tokens < 256:
+            raise ProviderError("max_output_tokens must be at least 256.")
+        self.binary = binary
+        self.model = model.strip()
+        self.timeout_seconds = timeout_seconds
+        self.max_output_tokens = max_output_tokens
+        self.runner = runner or subprocess.run
+
+    @classmethod
+    def from_environment(cls, environ: Mapping[str, str] | None = None):
+        values = os.environ if environ is None else environ
+        try:
+            timeout = float(values.get("SPECMILL_CLAUDE_TIMEOUT", "600"))
+            max_tokens = int(values.get("SPECMILL_CLAUDE_MAX_OUTPUT_TOKENS", "8192"))
+        except ValueError as exc:
+            raise ProviderError("Invalid Claude Code timeout or output-token configuration.") from exc
+        return cls(
+            binary=values.get("SPECMILL_CLAUDE_BINARY", "claude"),
+            model=values.get("SPECMILL_MODEL", ""),
+            timeout_seconds=timeout,
+            max_output_tokens=max_tokens,
+        )
+
+    def generate(self, prompt: str) -> str:
+        """Send the full prompt through stdin to avoid Windows command-line length limits."""
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ProviderError("Prompt must be a non-empty string.")
+
+        command = [
+            self.binary,
+            "-p",
+            "--output-format", "text",
+            "--tools", "",
+            "--max-turns", "1",
+            "--disable-slash-commands",
+            "Use the complete task and context provided on standard input. Return only the requested output.",
+        ]
+        if self.model:
+            command.extend(["--model", self.model])
+
+        environment = os.environ.copy()
+        environment["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(self.max_output_tokens)
+
+        try:
+            with tempfile.TemporaryDirectory(prefix="specmill-claude-") as workdir:
+                result = self.runner(
+                    command,
+                    input=prompt,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout_seconds,
+                    cwd=workdir,
+                    env=environment,
+                    check=False,
+                )
+        except subprocess.TimeoutExpired as exc:
+            raise ProviderError(
+                f"Claude Code timed out after {self.timeout_seconds:g} seconds."
+            ) from exc
+        except FileNotFoundError as exc:
+            raise ProviderError(
+                f"Claude Code executable was not found: {self.binary}"
+            ) from exc
+        except OSError as exc:
+            raise ProviderError(
+                f"Claude Code could not be started: {type(exc).__name__}."
+            ) from exc
+
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()[-500:]
+            raise ProviderError(
+                f"Claude Code exited with status {result.returncode}: {detail}"
+            )
+
+        response = (result.stdout or "").strip()
+        if not response:
+            raise ProviderError("Claude Code returned an empty response.")
+        return response
+
+
+def provider_from_environment(environ: Mapping[str, str] | None = None):
+    """Select the configured provider without requiring API settings for Claude Code."""
+    values = os.environ if environ is None else environ
+    selected = values.get("SPECMILL_PROVIDER", "openai-compatible").strip().casefold()
+
+    if selected in {"claude-code", "claude"}:
+        return ClaudeCodeCLIProvider.from_environment(values)
+    if selected in {"openai-compatible", "openai"}:
+        return OpenAICompatibleProvider.from_environment(values)
+
+    raise ProviderError(
+        "Unsupported SPECMILL_PROVIDER. Use 'claude-code' or 'openai-compatible'."
+    )
 
 
 class OpenAICompatibleProvider:
