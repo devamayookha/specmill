@@ -29,7 +29,7 @@ from specmill.harbor_validation import (
 
 
 from specmill.factory_pipeline import run_factory_pipeline
-from specmill.providers import OpenAICompatibleProvider
+from specmill.providers import provider_from_environment
 
 
 DEFAULT_REMOTE = "https://github.com/pallets/click.git"
@@ -198,7 +198,7 @@ def main() -> int:
 
     if args.command == "factory":
         try:
-            provider = OpenAICompatibleProvider.from_environment()
+            provider = provider_from_environment()
             report = run_factory_pipeline(
                 repository_path=args.repo,
                 base_commit=args.base_commit,
