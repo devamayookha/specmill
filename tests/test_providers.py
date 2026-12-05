@@ -78,3 +78,60 @@ def test_empty_prompt_rejected():
 def test_invalid_provider_response_rejected():
     with pytest.raises(ProviderError, match="no choices"):
         OpenAICompatibleProvider._extract_content({"choices": []})
+
+
+def test_claude_code_cli_provider_uses_headless_mode_and_stdin():
+    import subprocess
+
+    from specmill.providers import ClaudeCodeCLIProvider
+
+    observed = {}
+
+    def fake_runner(command, **kwargs):
+        observed["command"] = command
+        observed["kwargs"] = kwargs
+        return subprocess.CompletedProcess(command, 0, stdout='{"ok": true}', stderr="")
+
+    provider = ClaudeCodeCLIProvider(
+        model="sonnet",
+        max_output_tokens=2048,
+        runner=fake_runner,
+    )
+    assert provider.generate('produce {"ok": true}') == '{"ok": true}'
+    command = observed["command"]
+    kwargs = observed["kwargs"]
+    assert command[:3] == ["claude", "-p", "--output-format"]
+    assert "--tools" in command and command[command.index("--tools") + 1] == ""
+    assert "--max-turns" in command and command[command.index("--max-turns") + 1] == "1"
+    assert kwargs["input"] == 'produce {"ok": true}'
+    assert kwargs["env"]["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "2048"
+    assert kwargs["timeout"] == 600
+
+
+def test_claude_code_provider_reports_missing_binary():
+    from specmill.providers import ClaudeCodeCLIProvider
+
+    def missing_runner(*args, **kwargs):
+        raise FileNotFoundError("claude")
+
+    provider = ClaudeCodeCLIProvider(runner=missing_runner)
+    with pytest.raises(ProviderError, match="executable was not found"):
+        provider.generate("prompt")
+
+
+def test_provider_selector_supports_claude_code():
+    from specmill.providers import ClaudeCodeCLIProvider, provider_from_environment
+
+    provider = provider_from_environment({
+        "SPECMILL_PROVIDER": "claude-code",
+        "SPECMILL_MODEL": "sonnet",
+    })
+    assert isinstance(provider, ClaudeCodeCLIProvider)
+    assert provider.model == "sonnet"
+
+
+def test_provider_selector_rejects_unknown_backend():
+    from specmill.providers import provider_from_environment
+
+    with pytest.raises(ProviderError, match="Unsupported SPECMILL_PROVIDER"):
+        provider_from_environment({"SPECMILL_PROVIDER": "unknown"})
