@@ -19,9 +19,9 @@ def set_args(monkeypatch, output):
 def test_factory_command_success(tmp_path, monkeypatch, capsys):
     provider = object()
     monkeypatch.setattr(
-        cli.OpenAICompatibleProvider,
-        "from_environment",
-        classmethod(lambda cls: provider),
+        cli,
+        "provider_from_environment",
+        lambda: provider,
     )
 
     calls = {}
@@ -52,9 +52,9 @@ def test_factory_command_returns_failure_when_target_not_met(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.setattr(
-        cli.OpenAICompatibleProvider,
-        "from_environment",
-        classmethod(lambda cls: object()),
+        cli,
+        "provider_from_environment",
+        lambda: object(),
     )
     monkeypatch.setattr(
         cli, "run_factory_pipeline",
@@ -75,16 +75,16 @@ def test_factory_command_returns_failure_when_target_not_met(
 def test_factory_command_reports_missing_provider_config(
     tmp_path, monkeypatch, capsys
 ):
-    def missing_config(cls):
-        raise ProviderError("SPECMILL_API_BASE_URL is not configured.")
+    def missing_config():
+        raise ProviderError("Claude Code CLI authentication is unavailable.")
 
     monkeypatch.setattr(
-        cli.OpenAICompatibleProvider,
-        "from_environment",
-        classmethod(missing_config),
+        cli,
+        "provider_from_environment",
+        missing_config,
     )
 
     set_args(monkeypatch, tmp_path / "evidence")
 
     assert cli.main() == 1
-    assert "SPECMILL_API_BASE_URL" in capsys.readouterr().err
+    assert "Claude Code CLI authentication is unavailable" in capsys.readouterr().err
