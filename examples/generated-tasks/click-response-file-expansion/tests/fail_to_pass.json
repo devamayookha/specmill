@@ -1,0 +1,23 @@
+[
+  "test_response_files.py::test_expands_response_file",
+  "test_response_files.py::test_nested_response_files_use_including_file_directory",
+  "test_response_files.py::test_multiple_response_files_are_expanded_in_order",
+  "test_response_files.py::test_response_file_supports_quotes_and_comments",
+  "test_response_files.py::test_response_file_supports_utf8_bom",
+  "test_response_files.py::test_doubled_prefix_escapes_response_file_expansion",
+  "test_response_files.py::test_tokens_after_double_dash_are_not_expanded",
+  "test_response_files.py::test_missing_response_file_returns_click_error",
+  "test_response_files.py::test_recursive_response_file_inclusion_is_rejected",
+  "test_response_files.py::test_malformed_response_file_returns_click_error",
+  "test_response_files.py::test_repeated_response_file_inclusion_is_allowed",
+  "test_response_files.py::test_nested_response_file_supports_absolute_path",
+  "test_response_files.py::test_invalid_utf8_response_file_returns_click_error",
+  "test_response_files.py::test_response_file_nesting_depth_is_limited",
+  "test_response_files.py::test_group_expands_response_file_before_subcommand_parsing",
+  "test_response_files.py::test_inline_option_value_is_not_expanded",
+  "test_response_files.py::test_doubled_prefix_inside_response_file_is_escaped",
+  "test_response_files.py::test_double_dash_inside_nested_file_stops_all_further_expansion",
+  "test_response_files.py::test_shell_completion_precedes_response_file_expansion",
+  "test_response_files.py::test_subcommand_expands_its_own_response_file",
+  "test_response_files.py::test_chained_subcommand_expands_its_own_response_file"
+]
