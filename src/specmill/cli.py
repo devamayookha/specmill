@@ -28,6 +28,10 @@ from specmill.harbor_validation import (
 )
 
 
+from specmill.factory_pipeline import run_factory_pipeline
+from specmill.providers import OpenAICompatibleProvider
+
+
 DEFAULT_REMOTE = "https://github.com/pallets/click.git"
 
 
@@ -88,6 +92,23 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=1800,
         help="Maximum runtime for each Harbor agent run.",
+    )
+
+    factory_parser = subparsers.add_parser(
+        "factory",
+        help="Generate and qualify feature-development tasks.",
+    )
+    factory_parser.add_argument("--repo", required=True, type=Path)
+    factory_parser.add_argument("--base-commit", required=True)
+    factory_parser.add_argument(
+        "--expected-remote", default=DEFAULT_REMOTE
+    )
+    factory_parser.add_argument("--output", required=True, type=Path)
+    factory_parser.add_argument("--target-count", type=int, default=5)
+    factory_parser.add_argument("--candidate-count", type=int, default=15)
+    factory_parser.add_argument("--timeout-seconds", type=int, default=1800)
+    factory_parser.add_argument(
+        "--harbor-timeout-seconds", type=int, default=1800
     )
 
     for command_parser in (
@@ -174,6 +195,30 @@ def main() -> int:
 
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if report["qualified"] else 1
+
+    if args.command == "factory":
+        try:
+            provider = OpenAICompatibleProvider.from_environment()
+            report = run_factory_pipeline(
+                repository_path=args.repo,
+                base_commit=args.base_commit,
+                expected_remote=args.expected_remote,
+                output_dir=args.output,
+                provider=provider,
+                target_count=args.target_count,
+                candidate_count=args.candidate_count,
+                timeout_seconds=args.timeout_seconds,
+                harbor_timeout_seconds=args.harbor_timeout_seconds,
+            )
+        except Exception as exc:
+            print(
+                f"FACTORY FAILED: {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+            return 1
+
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if report.get("target_met") else 1
 
     if args.command == "verify":
         try:
