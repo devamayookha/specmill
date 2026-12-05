@@ -106,7 +106,7 @@ def test_claude_code_cli_provider_uses_headless_mode_and_stdin():
     kwargs = observed["kwargs"]
     assert command[:3] == ["claude", "-p", "--output-format"]
     assert command[command.index("--output-format") + 1] == "json"
-    assert "--bare" in command
+    assert "--no-session-persistence" in command
     assert "--model" in command and command[command.index("--model") + 1] == "sonnet"
     assert "--tools" in command and command[command.index("--tools") + 1] == ""
     assert "--max-turns" in command and command[command.index("--max-turns") + 1] == "1"
