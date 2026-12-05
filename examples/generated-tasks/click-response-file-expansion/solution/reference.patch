@@ -1,0 +1,207 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ab78b72 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -42,6 +42,7 @@ from .termui import prompt
+ from .termui import style
+ from .utils import _detect_program_name
+ from .utils import _expand_args
++from .utils import _expand_args_from_files
+ from .utils import _make_default_short_help
+ from .utils import _PacifyFlushWrapper
+ from .utils import echo
+@@ -984,6 +985,9 @@ class Command:
+                         indicating that the command is deprecated and highlights
+                         its deprecation in --help. The message can be customized
+                         by using a string as the value.
++    :param response_file_prefix: A prefix that identifies arguments as
++                                 response files. If ``None``, response-file
++                                 expansion is disabled.
+ 
+     .. versionchanged:: 8.2
+         This is the base class for all commands, not ``BaseCommand``.
+@@ -1032,6 +1036,7 @@ class Command:
+     no_args_is_help: bool
+     hidden: bool
+     deprecated: bool | str
++    response_file_prefix: str | None
+ 
+     def __init__(
+         self,
+@@ -1047,6 +1052,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        response_file_prefix: str | None = None,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1077,6 +1083,11 @@ class Command:
+         self.hidden = hidden
+         self.deprecated = deprecated
+ 
++        if response_file_prefix == "":
++            raise ValueError("response_file_prefix must not be empty")
++
++        self.response_file_prefix = response_file_prefix
++
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+             "name": self.name,
+@@ -1460,6 +1471,19 @@ class Command:
+ 
+         return results
+ 
++    def _expand_response_files(self, args: list[str]) -> list[str]:
++        """Expand response files if configured for this command."""
++        if self.response_file_prefix is None:
++            return args
++
++        try:
++            return _expand_args_from_files(
++                args, self.response_file_prefix
++            )
++        except ValueError as e:
++            raise UsageError(str(e)) from e
++
++
+     @t.overload
+     def main(
+         self,
+@@ -1556,6 +1580,8 @@ class Command:
+ 
+         try:
+             try:
++                args = self._expand_response_files(args)
++
+                 with self.make_context(prog_name, args, **extra) as ctx:
+                     rv = self.invoke(ctx)
+                     if not standalone_mode:
+@@ -2047,6 +2073,7 @@ class Group(Command):
+             with ctx:
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+                 assert cmd is not None
++                args = cmd._expand_response_files(args)
+                 ctx.invoked_subcommand = cmd_name
+                 super().invoke(ctx)
+                 sub_ctx = cmd.make_context(cmd_name, args, parent=ctx)
+@@ -2069,6 +2096,7 @@ class Group(Command):
+             while args:
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+                 assert cmd is not None
++                args = cmd._expand_response_files(args)
+                 sub_ctx = cmd.make_context(
+                     cmd_name,
+                     args,
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..e9c9a32 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -654,6 +654,107 @@ def _expand_args(
+     return out
+ 
+ 
++def _expand_args_from_files(
++    args: cabc.Iterable[str],
++    prefix: str,
++    *,
++    max_depth: int = 10,
++) -> list[str]:
++    """Expand command line arguments from response files.
++
++    Response files are identified by a configurable prefix. Nested response
++    files resolve paths relative to the file that includes them.
++
++    Arguments after ``--`` are not expanded. A doubled prefix escapes
++    expansion and produces one literal prefix.
++    """
++    import shlex
++    from pathlib import Path
++
++    stopped = False
++
++    def expand(
++        tokens: cabc.Iterable[str],
++        base_dir: Path | None,
++        active_files: tuple[Path, ...],
++    ) -> list[str]:
++        nonlocal stopped
++
++        result: list[str] = []
++
++        for arg in tokens:
++            if stopped:
++                result.append(arg)
++                continue
++
++            if arg == "--":
++                result.append(arg)
++                stopped = True
++                continue
++
++            if arg.startswith(prefix * 2):
++                result.append(arg[len(prefix):])
++                continue
++
++            if not arg.startswith(prefix):
++                result.append(arg)
++                continue
++
++            filename = arg[len(prefix):]
++
++            if not filename:
++                raise ValueError("response file path cannot be empty")
++
++            path = Path(filename)
++
++            if not path.is_absolute():
++                path = (base_dir or Path.cwd()) / path
++
++            try:
++                path = path.resolve(strict=True)
++            except (OSError, RuntimeError) as e:
++                raise ValueError(
++                    f"cannot resolve response file '{path}': {e}"
++                ) from e
++
++            if path in active_files:
++                raise ValueError(
++                    f"recursive response file inclusion: '{path}'"
++                )
++
++            if len(active_files) >= max_depth:
++                raise ValueError(
++                    f"response file nesting exceeds maximum depth "
++                    f"of {max_depth}: '{path}'"
++                )
++
++            try:
++                content = path.read_text(encoding="utf-8-sig")
++            except (OSError, UnicodeError) as e:
++                raise ValueError(
++                    f"cannot read response file '{path}': {e}"
++                ) from e
++
++            try:
++                nested_args = shlex.split(content, comments=True, posix=True)
++            except ValueError as e:
++                raise ValueError(
++                    f"invalid syntax in response file '{path}': {e}"
++                ) from e
++
++            result.extend(
++                expand(
++                    nested_args,
++                    path.parent,
++                    (*active_files, path),
++                )
++            )
++
++        return result
++
++    return expand(args, None, ())
++
++
+ def __getattr__(name: str) -> object:
+     import warnings
+ 
