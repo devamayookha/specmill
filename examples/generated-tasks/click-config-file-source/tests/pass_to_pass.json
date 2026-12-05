@@ -1,0 +1,11 @@
+[
+    "test_basic.py::test_basic_functionality",
+    "test_basic.py::test_basic_group",
+    "test_commands.py::test_invoked_subcommand",
+    "test_chain.py::test_basic_chaining",
+    "test_chain.py::test_chaining_with_arguments",
+    "test_shell_completion.py::test_command",
+    "test_shell_completion.py::test_group",
+    "test_arguments.py::test_nargs_star",
+    "test_imports.py::test_light_imports"
+]

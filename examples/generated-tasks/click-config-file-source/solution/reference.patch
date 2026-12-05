@@ -1,0 +1,145 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..098adae 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -204,6 +204,8 @@ class ParameterSource(enum.IntEnum):
+     """The value was provided by the command line args."""
+     ENVIRONMENT = enum.auto()
+     """The value was provided with an environment variable."""
++    CONFIG_FILE = enum.auto()
++    """The value was provided by a configuration file."""
+     DEFAULT_MAP = enum.auto()
+     """Used a default provided by :attr:`Context.default_map`."""
+     DEFAULT = enum.auto()
+@@ -237,6 +239,9 @@ class Context:
+                                variables which are always read.
+     :param default_map: a dictionary (like object) with default values
+                         for parameters.
++    :param config_file: path to a JSON configuration file containing
++                        default values for parameters. Nested commands
++                        can use sections keyed by command name.
+     :param terminal_width: the width of the terminal.  The default is
+                            inherit from parent context.  If no context
+                            defines the terminal width then auto
+@@ -324,6 +329,7 @@ class Context:
+     obj: t.Any
+     _meta: dict[str, t.Any]
+     default_map: cabc.MutableMapping[str, t.Any] | None
++    config_map: cabc.MutableMapping[str, t.Any] | None
+     invoked_subcommand: str | None
+     terminal_width: int | None
+     max_content_width: int | None
+@@ -360,6 +366,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        config_file: str | os.PathLike[str] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -398,6 +405,47 @@ class Context:
+ 
+         self.default_map = default_map
+ 
++        # Load configuration-file values or inherit the relevant
++        # command section from the parent context.
++        if config_file is not None:
++            import json
++
++            try:
++                with open(config_file, encoding="utf-8") as f:
++                    config_map = json.load(f)
++            except (OSError, UnicodeError) as e:
++                raise UsageError(
++                    f"Could not read configuration file "
++                    f"{config_file!r}: {e}"
++                ) from e
++            except json.JSONDecodeError as e:
++                raise UsageError(
++                    f"Invalid JSON in configuration file "
++                    f"{config_file!r}: {e}"
++                ) from e
++
++            if not isinstance(config_map, dict):
++                raise UsageError(
++                    "Configuration file must contain a JSON object."
++                )
++
++        elif (
++            info_name is not None
++            and parent is not None
++            and parent.config_map is not None
++        ):
++            config_map = parent.config_map.get(info_name)
++
++            if config_map is not None and not isinstance(config_map, dict):
++                raise UsageError(
++                    f"Configuration section for command "
++                    f"{info_name!r} must be a JSON object."
++                )
++        else:
++            config_map = None
++
++        self.config_map = config_map
++
+         #: This flag indicates if a subcommand is going to be executed. A
+         #: group callback can use this information to figure out if it's
+         #: being executed directly or because the execution flow passes
+@@ -808,6 +856,25 @@ class Context:
+ 
+         return value
+ 
++    def _config_map_has(self, name: str | None) -> bool:
++        """Check if :attr:`config_map` contains a value for ``name``."""
++        return (
++            name is not None
++            and self.config_map is not None
++            and name in self.config_map
++        )
++
++    def lookup_config(self, name: str) -> t.Any | None:
++        """Get the configuration-file value for a parameter.
++
++        :param name: Name of the parameter.
++        """
++        if not self._config_map_has(name):
++            return None
++
++        assert self.config_map is not None
++        return self.config_map[name]
++
+     def fail(self, message: str) -> t.NoReturn:
+         """Aborts the execution of the program with a specific error
+         message.
+@@ -2520,9 +2587,9 @@ class Parameter(ABC):
+     ) -> tuple[t.Any, ParameterSource]:
+         """Returns the parameter value produced by the parser.
+ 
+-        If the parser did not produce a value from user input, the value is either
+-        sourced from the environment variable, the default map, or the parameter's
+-        default value. In that order of precedence.
++        If the parser did not produce a value from user input, the value is sourced
++        from the environment variable, configuration file, default map, or the
++        parameter's default value. In that order of precedence.
+ 
+         If no value is found, an internal sentinel value is returned.
+ 
+@@ -2544,6 +2611,18 @@ class Parameter(ABC):
+                 value = envvar_value
+                 source = ParameterSource.ENVIRONMENT
+ 
++        if value is UNSET:
++            config_value = ctx.lookup_config(self.name)
++
++            if config_value is not None or ctx._config_map_has(self.name):
++                value = config_value
++                source = ParameterSource.CONFIG_FILE
++
++                # A string from the configuration file must be split
++                # for multi-value parameters, matching default_map behavior.
++                if isinstance(value, str) and self.nargs != 1:
++                    value = self.type.split_envvar_value(value)
++
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+             if default_map_value is not None or ctx._default_map_has(self.name):
