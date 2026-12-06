@@ -6,6 +6,11 @@ import re
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from specmill.absence_verification import (
+    SUPPORTED_PROBE_TYPES,
+    _FORMAT_PROBE_ALLOWLIST,
+)
+
 
 class FeatureProposalError(ValueError):
     """Raised when feature proposal generation or validation fails."""
@@ -233,23 +238,30 @@ REQUIREMENTS:
 ABSENCE VERIFICATION REQUIREMENTS:
 
 14. Every candidate MUST include at least one absence_probes entry.
-15. The current verifier only supports Python constructor-keyword checks.
-16. Therefore, propose features that can genuinely be expressed as a new
-    constructor keyword on an existing repository class.
-17. Do not use function calls, CLI options, methods, properties, or unrelated
-    API changes as constructor probes.
-18. Each probe must identify an importable module from the supplied module
-    inventory.
-19. Each probe's symbol must be listed in class_reference_index and in the
-    candidate's related_symbols.
-20. The keyword must be a plausible new constructor keyword that the existing
-    implementation does not currently accept.
-21. The kwargs object must contain the proposed keyword.
-22. Include enough valid existing constructor arguments to reach the keyword
-    validation. Avoid arguments that would cause unrelated constructor errors.
-23. Do not claim that an absent constructor keyword proves behavioural novelty.
-24. If a feature cannot be meaningfully verified through this mechanism,
-    do not propose it.
+15. Use only these supported probe_type values:
+    constructor_keyword, method_signature_parameter,
+    callable_signature_parameter, or format_template_token.
+16. A constructor_keyword probe must target a class in class_reference_index,
+    use a related_symbols entry, and include the proposed keyword in kwargs.
+17. A method_signature_parameter probe must target a related class and a
+    related method, and name the parameter to inspect. Do not claim absence
+    when the method uses **kwargs; that result is inconclusive.
+18. A callable_signature_parameter probe must target a related repository
+    function and name the explicit parameter to inspect. Do not claim absence
+    when the function uses **kwargs; that result is inconclusive.
+19. The only supported format_template_token probe is probe_key
+    "click_progress_bar_rate", targeting click._termui_impl.ProgressBar.
+    The runtime uses a fixed, allowlisted template and method; do not provide
+    Python snippets, shell commands, arbitrary templates, or method names.
+20. Every probe must identify an importable module from the supplied module
+    inventory, and its target must appear in related_symbols.
+21. Include enough valid existing constructor arguments for constructor probes
+    to reach keyword validation. Avoid unrelated constructor errors.
+22. An inconclusive, error, wrong-source, timeout, or variadic-kwargs result
+    must never be counted as verified absence.
+23. Probe results establish only the named API/signature/template gap, not
+    behavioural novelty or semantic distinctness.
+24. Do not invent probe types or execute arbitrary model-authored code.
 
 OUTPUT FORMAT:
 
@@ -279,6 +291,7 @@ Use this structure:
       "behaviour_signature": "unique-normalized-behaviour-description",
       "absence_probes": [
         {{
+          "probe_type": "constructor_keyword",
           "module": "package.module",
           "symbol": "ClassName",
           "keyword": "new_keyword",
@@ -286,6 +299,27 @@ Use this structure:
             "existing_argument": "valid_value",
             "new_keyword": true
           }}
+        }},
+        {{
+          "probe_type": "method_signature_parameter",
+          "module": "package.module",
+          "symbol": "ClassName",
+          "method": "method_name",
+          "parameter": "new_parameter"
+        }},
+        {{
+          "probe_type": "callable_signature_parameter",
+          "module": "package.module",
+          "symbol": "function_name",
+          "parameter": "new_parameter"
+        }},
+        {{
+          "probe_type": "format_template_token",
+          "probe_key": "click_progress_bar_rate",
+          "module": "click._termui_impl",
+          "symbol": "ProgressBar",
+          "method": "format_progress_line",
+          "template": "%(label)s %(rate)s"
         }}
       ]
     }}
@@ -296,10 +330,15 @@ IMPORTANT:
 
 - Do not generate candidate IDs. SpecMill assigns candidate and probe IDs.
 - Do not generate a probe ID.
+- Use the exact schema required by each probe_type.
 - The probe module must be an importable dotted Python module name.
-- The probe symbol must be the class name, not a fully qualified name.
-- The fully qualified class name must appear in related_symbols.
-- The proposed keyword must be present in kwargs.
+- For constructor and format-token probes, the target class must be in
+  class_reference_index and related_symbols.
+- For a method probe, the class and full method name must be in related_symbols.
+- For a callable probe, the function name must be in related_symbols.
+- For format_template_token, use only the exact allowlisted click_progress_bar_rate
+  target and values shown above.
+- Do not provide executable source, arbitrary Python, shell commands, or imports.
 - Do not fabricate existing constructor arguments.
 - Use only the repository evidence supplied below.
 
@@ -314,8 +353,9 @@ def _validate_absence_probes(
     candidate_index: int,
     valid_modules: set[str],
     valid_classes: set[str] | None = None,
+    valid_symbols: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Validate and assign IDs to constructor-keyword absence probes."""
+    """Validate and assign IDs to allowlisted runtime absence probes."""
 
     probes = candidate.get("absence_probes")
 
@@ -336,19 +376,15 @@ def _validate_absence_probes(
                 "must be a JSON object."
             )
 
-        required = {"module", "symbol", "keyword", "kwargs"}
-        missing = required.difference(probe)
-
-        if missing:
+        probe_type = probe.get("probe_type", "constructor_keyword")
+        if probe_type not in SUPPORTED_PROBE_TYPES:
             raise FeatureProposalError(
                 f"Proposal {candidate_index}, probe {probe_index} "
-                f"is missing fields: {sorted(missing)}"
+                f"uses unsupported probe_type: {probe_type!r}."
             )
 
         module = probe.get("module")
         symbol = probe.get("symbol")
-        proposed_keyword = probe.get("keyword")
-        kwargs = probe.get("kwargs")
 
         if (
             not isinstance(module, str)
@@ -371,77 +407,154 @@ def _validate_absence_probes(
             )
 
         qualified_symbol = f"{module}.{symbol}"
-
-        if qualified_symbol not in related_symbols:
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "must reference a class listed in related_symbols."
-            )
-
-        if (
-            valid_classes is not None
-            and qualified_symbol not in valid_classes
-        ):
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "must reference a class, not a function or other symbol."
-            )
-
-        if (
-            not isinstance(proposed_keyword, str)
-            or not proposed_keyword.isidentifier()
-            or keyword.iskeyword(proposed_keyword)
-        ):
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "has an invalid proposed constructor keyword."
-            )
-
-        if not isinstance(kwargs, Mapping):
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "must contain a kwargs object."
-            )
-
-        if proposed_keyword not in kwargs:
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "kwargs must contain the proposed keyword."
-            )
-
-        try:
-            serialized_kwargs = json.dumps(dict(kwargs))
-            normalized_kwargs = json.loads(serialized_kwargs)
-        except (TypeError, ValueError) as exc:
-            raise FeatureProposalError(
-                f"Proposal {candidate_index}, probe {probe_index} "
-                "contains non-JSON-serializable constructor arguments."
-            ) from exc
-
-        probe_identity = (
-            module,
-            symbol,
-            proposed_keyword,
-        )
-
-        if probe_identity in seen_probes:
-            raise FeatureProposalError(
-                f"Proposal {candidate_index} contains duplicate "
-                "absence probes."
-            )
-
-        seen_probes.add(probe_identity)
-
-        validated_probes.append({
-            "id": (
-                f"AUTO-{candidate_index:03d}"
-                f"-P{probe_index:03d}"
-            ),
+        normalized = {
+            "probe_type": probe_type,
             "module": module,
             "symbol": symbol,
-            "keyword": proposed_keyword,
-            "kwargs": normalized_kwargs,
-        })
+        }
+
+        if probe_type == "constructor_keyword":
+            proposed_keyword = probe.get("keyword")
+            kwargs = probe.get("kwargs")
+
+            if qualified_symbol not in related_symbols:
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "must reference a class listed in related_symbols."
+                )
+
+            if (
+                valid_classes is not None
+                and qualified_symbol not in valid_classes
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "must reference a class, not a function or other symbol."
+                )
+
+            if (
+                not isinstance(proposed_keyword, str)
+                or not proposed_keyword.isidentifier()
+                or keyword.iskeyword(proposed_keyword)
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "has an invalid constructor keyword."
+                )
+
+            if not isinstance(kwargs, Mapping) or proposed_keyword not in kwargs:
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "kwargs must contain the proposed keyword."
+                )
+
+            try:
+                normalized_kwargs = json.loads(json.dumps(dict(kwargs)))
+            except (TypeError, ValueError) as exc:
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "contains non-JSON-serializable constructor arguments."
+                ) from exc
+
+            normalized.update({
+                "keyword": proposed_keyword,
+                "kwargs": normalized_kwargs,
+            })
+            identity = (probe_type, module, symbol, proposed_keyword)
+
+        elif probe_type == "method_signature_parameter":
+            method = probe.get("method")
+            parameter = probe.get("parameter")
+            qualified_method = f"{qualified_symbol}.{method}" if isinstance(method, str) else ""
+
+            if (
+                not isinstance(method, str)
+                or not method.isidentifier()
+                or not isinstance(parameter, str)
+                or not parameter.isidentifier()
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "requires valid method and parameter identifiers."
+                )
+
+            if (
+                qualified_symbol not in (valid_classes or set())
+                or qualified_method not in related_symbols
+                or (valid_symbols is not None and qualified_method not in valid_symbols)
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "must reference an indexed class method in related_symbols."
+                )
+
+            normalized.update({"method": method, "parameter": parameter})
+            identity = (probe_type, module, symbol, method, parameter)
+
+        elif probe_type == "callable_signature_parameter":
+            parameter = probe.get("parameter")
+
+            if not isinstance(parameter, str) or not parameter.isidentifier():
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "requires a valid parameter identifier."
+                )
+
+            if (
+                qualified_symbol not in related_symbols
+                or (valid_symbols is not None and qualified_symbol not in valid_symbols)
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "must target a repository callable listed in related_symbols."
+                )
+
+            normalized["parameter"] = parameter
+            identity = (probe_type, module, symbol, parameter)
+
+        else:  # format_template_token
+            probe_key = probe.get("probe_key")
+            definition = _FORMAT_PROBE_ALLOWLIST.get(probe_key)
+
+            if definition is None:
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "uses a format probe outside the runtime allowlist."
+                )
+
+            if (
+                module != definition["module"]
+                or symbol != definition["symbol"]
+                or probe.get("method") != definition["method"]
+                or probe.get("template") != definition["template"]
+                or qualified_symbol not in related_symbols
+                or (
+                    valid_classes is not None
+                    and qualified_symbol not in valid_classes
+                )
+            ):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "does not match the allowlisted format-template target."
+                )
+
+            normalized.update({
+                "probe_key": probe_key,
+                "method": definition["method"],
+                "template": definition["template"],
+            })
+            identity = (probe_type, probe_key)
+
+        if identity in seen_probes:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index} contains duplicate absence probes."
+            )
+
+        seen_probes.add(identity)
+        normalized["id"] = (
+            f"AUTO-{candidate_index:03d}-P{probe_index:03d}"
+        )
+        validated_probes.append(normalized)
 
     return validated_probes
 
@@ -607,6 +720,7 @@ def parse_feature_proposals(
             candidate_index=index,
             valid_modules=valid_modules,
             valid_classes=valid_classes,
+            valid_symbols=valid_symbols,
         )
 
         validated.append(result)
