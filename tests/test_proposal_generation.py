@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 import pytest
 
@@ -29,6 +29,10 @@ def discovery_context():
     }
 ],
         "symbol_reference_index": [
+            "click.types.Choice",
+            "click.types.Hidden",
+        ],
+        "class_reference_index": [
             "click.types.Choice",
             "click.types.Hidden",
         ],
@@ -242,6 +246,69 @@ def test_probe_rejects_function_symbols(discovery_context):
             discovery_context,
             1,
         )
+
+
+def test_probe_accepts_class_beyond_compact_symbol_limit(
+    discovery_context,
+):
+    class_name = "click.types.HiddenClass"
+
+    # Simulate a class omitted from compact symbols but present
+    # in both complete reference indexes.
+    discovery_context["symbol_reference_index"].append(class_name)
+
+    discovery_context["class_reference_index"] = [
+        "click.types.Choice",
+        class_name,
+    ]
+
+    candidate = make_candidate(
+        symbol=class_name,
+        keyword="enable_hidden_feature",
+    )
+
+    result = parse_feature_proposals(
+        response_for(candidate),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    assert result[0]["related_symbols"] == [class_name]
+    assert result[0]["absence_probes"][0]["symbol"] == "HiddenClass"
+
+
+
+def test_class_index_must_be_subset_of_symbol_index(discovery_context):
+    discovery_context["class_reference_index"].append(
+        "click.types.NotIndexed"
+    )
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="absent from the full symbol index",
+    ):
+        build_proposal_prompt(discovery_context, candidate_count=1)
+
+
+def test_compact_function_cannot_be_marked_as_a_class(discovery_context):
+    function_name = "click.types.some_function"
+    discovery_context["symbols"].append({
+        "qualified_name": function_name,
+        "kind": "function",
+    })
+    discovery_context["symbol_reference_index"].append(function_name)
+    discovery_context["class_reference_index"].append(function_name)
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="non-class symbols",
+    ):
+        parse_feature_proposals(
+            response_for(make_candidate()),
+            discovery_context,
+            candidate_count=1,
+        )
+
 def test_probe_kwargs_must_contain_keyword(discovery_context):
     candidate = make_candidate()
     candidate["absence_probes"][0]["kwargs"] = {

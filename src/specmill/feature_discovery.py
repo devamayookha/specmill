@@ -1,4 +1,4 @@
-﻿"""Build evidence-backed context for automated feature discovery."""
+"""Build evidence-backed context for automated feature discovery."""
 
 from __future__ import annotations
 
@@ -104,6 +104,17 @@ def build_discovery_context(
         and symbol.get("qualified_name")
     })
 
+    # Keep the complete class inventory separate from the compact symbol list.
+    class_reference_index = sorted({
+        symbol["qualified_name"]
+        for symbol in symbols
+        if (
+            symbol.get("kind") == "class"
+            and isinstance(symbol.get("qualified_name"), str)
+            and symbol.get("qualified_name")
+        )
+    })
+
     compact_symbols = []
 
     for symbol in ranked_symbols[:max_symbols]:
@@ -164,6 +175,7 @@ def build_discovery_context(
         "public_api": analysis["public_api"],
         "symbols": compact_symbols,
         "symbol_reference_index": symbol_reference_index,
+        "class_reference_index": class_reference_index,
         "tests": {
             "total_identified": len(tests),
             "included": len(compact_tests),

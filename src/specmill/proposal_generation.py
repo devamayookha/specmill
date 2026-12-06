@@ -89,6 +89,59 @@ def _symbol_references(
     }
 
 
+
+def _class_references(
+    symbols: list[Any],
+    symbol_references: set[str],
+    class_index: Any,
+) -> set[str]:
+    """Validate the complete class index against known repository symbols."""
+
+    if class_index is None:
+        class_index = [
+            item.get("qualified_name")
+            for item in symbols
+            if isinstance(item, Mapping) and item.get("kind") == "class"
+        ]
+
+    if (
+        not isinstance(class_index, list)
+        or not all(isinstance(value, str) and value for value in class_index)
+    ):
+        raise FeatureProposalError("Invalid class reference index.")
+
+    classes = set(class_index)
+
+    if not classes.issubset(symbol_references):
+        raise FeatureProposalError(
+            "Class reference index contains symbols absent from the full symbol index."
+        )
+
+    compact_kinds = {
+        item.get("qualified_name"): item.get("kind")
+        for item in symbols
+        if (
+            isinstance(item, Mapping)
+            and isinstance(item.get("qualified_name"), str)
+        )
+    }
+    non_class_entries = {
+        qualified_name
+        for qualified_name in classes
+        if (
+            qualified_name in compact_kinds
+            and compact_kinds[qualified_name] != "class"
+        )
+    }
+
+    if non_class_entries:
+        raise FeatureProposalError(
+            "Class reference index identifies non-class symbols: "
+            + ", ".join(sorted(non_class_entries))
+        )
+
+    return classes
+
 def build_proposal_prompt(
     discovery_context: Mapping[str, Any],
     candidate_count: int = 10,
@@ -103,6 +156,7 @@ def build_proposal_prompt(
     modules = discovery_context.get("modules")
     symbols = discovery_context.get("symbols")
     symbol_index = discovery_context.get("symbol_reference_index")
+    class_index = discovery_context.get("class_reference_index")
 
     if not isinstance(modules, list) or not isinstance(symbols, list):
         raise FeatureProposalError(
@@ -127,6 +181,14 @@ def build_proposal_prompt(
         if isinstance(value, str) and value
     })
 
+    class_references = sorted(
+        _class_references(
+            symbols=symbols,
+            symbol_references=set(symbol_references),
+            class_index=class_index,
+        )
+    )
+
     tests = discovery_context.get("tests", {})
     test_items = tests.get("items", []) if isinstance(tests, Mapping) else []
 
@@ -136,6 +198,7 @@ def build_proposal_prompt(
         "modules": modules,
         "symbols": symbols,
         "symbol_reference_index": symbol_references,
+        "class_reference_index": class_references,
         "tests": test_items,
         "evidence_summary": discovery_context.get(
             "evidence_summary", {}
@@ -177,8 +240,8 @@ ABSENCE VERIFICATION REQUIREMENTS:
     API changes as constructor probes.
 18. Each probe must identify an importable module from the supplied module
     inventory.
-19. Each probe's symbol must be a class or constructor-bearing symbol listed
-    in the candidate's related_symbols.
+19. Each probe's symbol must be listed in class_reference_index and in the
+    candidate's related_symbols.
 20. The keyword must be a plausible new constructor keyword that the existing
     implementation does not currently accept.
 21. The kwargs object must contain the proposed keyword.
@@ -450,15 +513,13 @@ def parse_feature_proposals(
         symbol_index=symbol_index,
     )
 
-    valid_classes = {
-        item["qualified_name"]
-        for item in symbols
-        if (
-            isinstance(item, Mapping)
-            and item.get("kind") == "class"
-            and isinstance(item.get("qualified_name"), str)
-        )
-    }
+    class_index = discovery_context.get("class_reference_index")
+
+    valid_classes = _class_references(
+        symbols=symbols,
+        symbol_references=valid_symbols,
+        class_index=class_index,
+    )
 
     valid_modules_and_paths = valid_modules | module_paths
 
