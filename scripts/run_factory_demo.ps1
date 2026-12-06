@@ -16,6 +16,13 @@ $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ClickPath = [System.IO.Path]::GetFullPath($ClickPath)
 $OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
 
+if ($TargetCount -lt 1 -or $CandidateCount -lt 1) {
+    throw "TargetCount and CandidateCount must both be positive integers."
+}
+if ($TimeoutSeconds -lt 1 -or $HarborTimeoutSeconds -lt 1) {
+    throw "Timeout values must both be positive integers."
+}
+
 function Invoke-Git {
     param([string[]]$GitArguments, [string]$WorkingDirectory)
     $result = & git -C $WorkingDirectory @GitArguments
@@ -137,15 +144,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host ("Docker server: " + $dockerInfo)
 
-$harborCommand = Get-Command harbor -ErrorAction SilentlyContinue
-if (-not $harborCommand) {
-    $harborExe = Join-Path $RepositoryRoot ".venv\Scripts\harbor.exe"
-    if (Test-Path $harborExe) {
-        $harborPath = $harborExe
-    } else {
+$harborExe = Join-Path $RepositoryRoot ".venv\Scripts\harbor.exe"
+if (Test-Path $harborExe) {
+    $harborPath = $harborExe
+} else {
+    $harborCommand = Get-Command harbor -ErrorAction SilentlyContinue
+    if (-not $harborCommand) {
         throw "Harbor CLI is not installed or not on PATH. Install Harbor 0.25.x in the selected environment."
     }
-} else {
     $harborPath = $harborCommand.Source
 }
 
@@ -204,7 +210,7 @@ Write-Host ("Target met: " + $summary.target_met)
 Write-Host ("Summary: " + $summaryPath)
 
 if (-not $summary.target_met -or $summary.qualified_task_count -lt $TargetCount) {
-    Write-Warning "The factory run did not meet the requested target. Keep the summary and rejection evidence; do not report a completed five-task run."
+    Write-Warning "The factory run did not meet the requested target. Keep the summary and rejection evidence; do not report it as a completed run."
     exit 2
 }
 if ($factoryExitCode -ne 0) {
@@ -212,4 +218,4 @@ if ($factoryExitCode -ne 0) {
     exit $factoryExitCode
 }
 
-Write-Host "Five qualified tasks generated and recorded." -ForegroundColor Green
+Write-Host "The requested qualified-task target was reached and recorded." -ForegroundColor Green
