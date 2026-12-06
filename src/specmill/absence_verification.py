@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import keyword
 import os
 import subprocess
 import sys
@@ -206,7 +207,10 @@ except Exception as exc:
 def _validate_identifier_path(value: str, field: str) -> None:
     parts = value.split(".")
 
-    if not parts or any(not part.isidentifier() for part in parts):
+    if not parts or any(
+        not part.isidentifier() or keyword.iskeyword(part)
+        for part in parts
+    ):
         raise AbsenceVerificationError(
             f"{field} must be a valid dotted Python identifier."
         )
@@ -215,7 +219,7 @@ def _validate_identifier_path(value: str, field: str) -> None:
 def _probe_type(probe: Mapping[str, Any]) -> str:
     value = probe.get("probe_type", "constructor_keyword")
 
-    if value not in SUPPORTED_PROBE_TYPES:
+    if not isinstance(value, str) or value not in SUPPORTED_PROBE_TYPES:
         raise AbsenceVerificationError(f"Unsupported probe_type: {value!r}")
 
     return value
@@ -242,7 +246,11 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
         keyword = probe.get("keyword")
         kwargs = probe.get("kwargs")
 
-        if not isinstance(keyword, str) or not keyword.isidentifier():
+        if (
+            not isinstance(keyword, str)
+            or not keyword.isidentifier()
+            or keyword.iskeyword(keyword)
+        ):
             raise AbsenceVerificationError("keyword must be a Python identifier.")
         if not isinstance(kwargs, Mapping) or keyword not in kwargs:
             raise AbsenceVerificationError(
@@ -260,9 +268,17 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
         method = probe.get("method")
         parameter = probe.get("parameter")
 
-        if not isinstance(method, str) or not method.isidentifier():
+        if (
+            not isinstance(method, str)
+            or not method.isidentifier()
+            or keyword.iskeyword(method)
+        ):
             raise AbsenceVerificationError("method must be a Python identifier.")
-        if not isinstance(parameter, str) or not parameter.isidentifier():
+        if (
+            not isinstance(parameter, str)
+            or not parameter.isidentifier()
+            or keyword.iskeyword(parameter)
+        ):
             raise AbsenceVerificationError("parameter must be a Python identifier.")
 
         normalized["method"] = method
@@ -270,12 +286,18 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
 
     elif probe_type == "callable_signature_parameter":
         parameter = probe.get("parameter")
-        if not isinstance(parameter, str) or not parameter.isidentifier():
+        if (
+            not isinstance(parameter, str)
+            or not parameter.isidentifier()
+            or keyword.iskeyword(parameter)
+        ):
             raise AbsenceVerificationError("parameter must be a Python identifier.")
         normalized["parameter"] = parameter
 
     elif probe_type == "format_template_token":
         probe_key = probe.get("probe_key")
+        if not isinstance(probe_key, str):
+            raise AbsenceVerificationError("format probe_key must be a string.")
         definition = _FORMAT_PROBE_ALLOWLIST.get(probe_key)
 
         if definition is None:
