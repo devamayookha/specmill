@@ -570,7 +570,7 @@ def test_callable_probe_rejects_symbol_not_indexed_as_function(discovery_context
         "parameter": "max_attempts",
     }]
 
-    with pytest.raises(FeatureProposalError, match="indexed function"):
+    with pytest.raises(FeatureProposalError, match="indexed repository function"):
         parse_feature_proposals(
             response_for(candidate),
             discovery_context,
