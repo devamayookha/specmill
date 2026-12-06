@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 import json
-import keyword
+import keyword as py_keyword
 import os
 import subprocess
 import sys
@@ -208,7 +208,7 @@ def _validate_identifier_path(value: str, field: str) -> None:
     parts = value.split(".")
 
     if not parts or any(
-        not part.isidentifier() or keyword.iskeyword(part)
+        not part.isidentifier() or py_keyword.iskeyword(part)
         for part in parts
     ):
         raise AbsenceVerificationError(
@@ -249,7 +249,7 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
         if (
             not isinstance(keyword, str)
             or not keyword.isidentifier()
-            or keyword.iskeyword(keyword)
+            or py_keyword.iskeyword(keyword)
         ):
             raise AbsenceVerificationError("keyword must be a Python identifier.")
         if not isinstance(kwargs, Mapping) or keyword not in kwargs:
@@ -271,13 +271,13 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
         if (
             not isinstance(method, str)
             or not method.isidentifier()
-            or keyword.iskeyword(method)
+            or py_keyword.iskeyword(method)
         ):
             raise AbsenceVerificationError("method must be a Python identifier.")
         if (
             not isinstance(parameter, str)
             or not parameter.isidentifier()
-            or keyword.iskeyword(parameter)
+            or py_keyword.iskeyword(parameter)
         ):
             raise AbsenceVerificationError("parameter must be a Python identifier.")
 
