@@ -114,6 +114,24 @@ def build_discovery_context(
             and symbol.get("qualified_name")
         )
     })
+    method_reference_index = sorted({
+        symbol["qualified_name"]
+        for symbol in symbols
+        if (
+            symbol.get("kind") == "method"
+            and isinstance(symbol.get("qualified_name"), str)
+            and symbol.get("qualified_name")
+        )
+    })
+    function_reference_index = sorted({
+        symbol["qualified_name"]
+        for symbol in symbols
+        if (
+            symbol.get("kind") == "function"
+            and isinstance(symbol.get("qualified_name"), str)
+            and symbol.get("qualified_name")
+        )
+    })
 
     compact_symbols = []
 
@@ -176,6 +194,8 @@ def build_discovery_context(
         "symbols": compact_symbols,
         "symbol_reference_index": symbol_reference_index,
         "class_reference_index": class_reference_index,
+        "method_reference_index": method_reference_index,
+        "function_reference_index": function_reference_index,
         "tests": {
             "total_identified": len(tests),
             "included": len(compact_tests),
