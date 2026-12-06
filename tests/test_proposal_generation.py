@@ -17,24 +17,32 @@ def discovery_context():
         "repository": {"name": "click"},
         "package": {"name": "click"},
         "modules": [
-            {
-                "path": "click/types.py",
-                "module": "click.types",
-            }
+            {"path": "click/types.py", "module": "click.types"},
+            {"path": "click/core.py", "module": "click.core"},
+            {"path": "click/termui.py", "module": "click.termui"},
+            {"path": "click/_termui_impl.py", "module": "click._termui_impl"},
         ],
         "symbols": [
-    {
-        "qualified_name": "click.types.Choice",
-        "kind": "class",
-    }
-],
+            {"qualified_name": "click.types.Choice", "kind": "class"},
+            {"qualified_name": "click.core.Group", "kind": "class"},
+            {"qualified_name": "click.core.Group.add_command", "kind": "method"},
+            {"qualified_name": "click.termui.prompt", "kind": "function"},
+            {"qualified_name": "click._termui_impl.ProgressBar", "kind": "class"},
+        ],
         "symbol_reference_index": [
             "click.types.Choice",
             "click.types.Hidden",
+            "click.core.Group",
+            "click.core.Group.add_command",
+            "click.termui.prompt",
+            "click.termui.confirm",
+            "click._termui_impl.ProgressBar",
         ],
         "class_reference_index": [
             "click.types.Choice",
             "click.types.Hidden",
+            "click.core.Group",
+            "click._termui_impl.ProgressBar",
         ],
         "tests": {"items": []},
         "evidence_summary": {"coverage_claim": False},
@@ -400,6 +408,9 @@ def test_prompt_contains_complete_symbol_reference_index(
     assert "Do not propose bug fixes" in prompt
     assert "independently testable" in prompt
     assert "absence_probes" in prompt
+    assert "method_signature_parameter" in prompt
+    assert "callable_signature_parameter" in prompt
+    assert "click_progress_bar_rate" in prompt
     assert "click.types" in prompt
 
 
@@ -420,6 +431,147 @@ def test_provider_receives_prompt_and_returns_validated_proposals(
     assert provider.received_prompt is not None
     assert "REPOSITORY EVIDENCE" in provider.received_prompt
 
+
+
+def test_method_signature_probe_is_validated(discovery_context):
+    candidate = make_candidate(symbol="click.core.Group")
+    candidate["related_symbols"] = [
+        "click.core.Group",
+        "click.core.Group.add_command",
+    ]
+    candidate["absence_probes"] = [{
+        "probe_type": "method_signature_parameter",
+        "module": "click.core",
+        "symbol": "Group",
+        "method": "add_command",
+        "parameter": "aliases",
+    }]
+
+    result = parse_feature_proposals(
+        response_for(candidate),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    probe = result[0]["absence_probes"][0]
+    assert probe["probe_type"] == "method_signature_parameter"
+    assert probe["id"] == "AUTO-001-P001"
+    assert probe["method"] == "add_command"
+    assert probe["parameter"] == "aliases"
+
+
+def test_callable_signature_probe_accepts_function_target(discovery_context):
+    candidate = make_candidate(symbol="click.termui.prompt")
+    candidate["absence_probes"] = [{
+        "probe_type": "callable_signature_parameter",
+        "module": "click.termui",
+        "symbol": "prompt",
+        "parameter": "max_attempts",
+    }]
+
+    result = parse_feature_proposals(
+        response_for(candidate),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    assert result[0]["absence_probes"][0]["probe_type"] == (
+        "callable_signature_parameter"
+    )
+
+
+def test_format_template_probe_is_restricted_to_allowlist(discovery_context):
+    candidate = make_candidate(symbol="click._termui_impl.ProgressBar")
+    candidate["absence_probes"] = [{
+        "probe_type": "format_template_token",
+        "probe_key": "click_progress_bar_rate",
+        "module": "click._termui_impl",
+        "symbol": "ProgressBar",
+        "method": "format_progress_line",
+        "template": "%(label)s %(rate)s",
+    }]
+
+    result = parse_feature_proposals(
+        response_for(candidate),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    assert result[0]["absence_probes"][0]["probe_key"] == (
+        "click_progress_bar_rate"
+    )
+
+
+@pytest.mark.parametrize(
+    "mutations",
+    [
+        {"method": "not_a_related_method"},
+        {"parameter": "not-valid"},
+    ],
+)
+def test_method_probe_rejects_unindexed_or_invalid_targets(
+    discovery_context, mutations
+):
+    probe = {
+        "probe_type": "method_signature_parameter",
+        "module": "click.core",
+        "symbol": "Group",
+        "method": "add_command",
+        "parameter": "aliases",
+    }
+    probe.update(mutations)
+    candidate = make_candidate(symbol="click.core.Group")
+    candidate["related_symbols"] = ["click.core.Group"]
+    candidate["absence_probes"] = [probe]
+
+    with pytest.raises(FeatureProposalError):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            candidate_count=1,
+        )
+
+
+def test_callable_probe_rejects_unrelated_function(discovery_context):
+    candidate = make_candidate(symbol="click.termui.prompt")
+    candidate["related_symbols"] = ["click.termui.confirm"]
+    candidate["absence_probes"] = [{
+        "probe_type": "callable_signature_parameter",
+        "module": "click.termui",
+        "symbol": "prompt",
+        "parameter": "max_attempts",
+    }]
+
+    with pytest.raises(FeatureProposalError, match="related_symbols"):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            candidate_count=1,
+        )
+
+
+def test_unknown_probe_type_is_rejected(discovery_context):
+    candidate = make_candidate()
+    candidate["absence_probes"][0]["probe_type"] = "execute_python"
+
+    with pytest.raises(FeatureProposalError, match="unsupported probe_type"):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            candidate_count=1,
+        )
+
+
+def test_constructor_probe_remains_backward_compatible(discovery_context):
+    result = parse_feature_proposals(
+        response_for(make_candidate()),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    probe = result[0]["absence_probes"][0]
+    assert probe["probe_type"] == "constructor_keyword"
+    assert probe["keyword"] == "enable_aliases"
 
 def test_invalid_candidate_count_is_rejected(discovery_context):
     with pytest.raises(FeatureProposalError):
