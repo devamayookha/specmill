@@ -57,7 +57,6 @@ class FakeProvider:
         self.calls += 1
         return self.response
 
-
 def make_candidate():
     return {
         "title": "Choice Input Aliases",
@@ -77,8 +76,18 @@ def make_candidate():
             "Reject an invalid alias target.",
         ],
         "behaviour_signature": "choice-aliases-resolve-to-canonical-values",
+        "absence_probes": [
+            {
+                "module": "click.types",
+                "symbol": "Choice",
+                "keyword": "aliases",
+                "kwargs": {
+                    "choices": ["one", "two"],
+                    "aliases": {"first": "one"},
+                },
+            }
+        ],
     }
-
 
 def setup_pipeline(tmp_path, monkeypatch, baseline=None):
     repo = tmp_path / "repo"
@@ -125,7 +134,7 @@ def setup_pipeline(tmp_path, monkeypatch, baseline=None):
         "modules": [
             {
                 "path": "click/types.py",
-                "module": "types",
+                "module": "click.types",
                 "classes": ["Choice"],
                 "functions": [],
             }

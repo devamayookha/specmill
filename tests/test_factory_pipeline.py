@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+
+import pytest
 from types import SimpleNamespace
 
 import specmill.factory_pipeline as factory
@@ -41,6 +43,15 @@ def make_candidate(candidate_id, title, signature):
             "Verify backward compatibility.",
         ],
         "behaviour_signature": signature,
+        "absence_probes": [
+            {
+                "id": f"{candidate_id}-P001",
+                "module": "demo.core",
+                "symbol": "Widget",
+                "keyword": "new_option",
+                "kwargs": {"new_option": True},
+            }
+        ],
     }
 
 
@@ -189,6 +200,41 @@ def test_factory_runs_candidate_through_package_qualification(
         make_candidate("AUTO-002", "Feature Two", "feature-two"),
     ]
 
+    absence_calls = []
+
+    def fake_absence_verification(repository_root, probes, timeout_seconds):
+        absence_calls.append((Path(repository_root), probes))
+        return {
+            "schema_version": "1.0",
+            "verification_method": "isolated_runtime_constructor_probe",
+            "repository_root": str(repository_root),
+            "summary": {
+                "total_probes": len(probes),
+                "absent_at_constructor_api": len(probes),
+                "keyword_accepted": 0,
+                "inconclusive": 0,
+                "other_results": 0,
+            },
+            "behavioural_novelty_claim": False,
+            "results": [
+                {
+                    "candidate_id": probe["id"],
+                    "status": "absent_at_constructor_api",
+                    "module": probe["module"],
+                    "symbol": probe["symbol"],
+                    "keyword": probe["keyword"],
+                    "return_code": 0,
+                    "scope": "constructor_api_only",
+                    "behavioural_novelty_proven": False,
+                }
+                for probe in probes
+            ],
+        }
+
+    monkeypatch.setattr(
+        factory, "verify_candidate_absences", fake_absence_verification
+    )
+
     monkeypatch.setattr(factory, "verify_repository",
                         lambda **kwargs: verification)
     monkeypatch.setattr(factory, "run_baseline",
@@ -303,6 +349,10 @@ def test_factory_runs_candidate_through_package_qualification(
     assert result["qualified_task_count"] == 1
     assert result["candidate_results"][0]["status"] == "QUALIFIED"
     assert len(harbor_calls) == 1
+    assert len(absence_calls) == 2
+    assert (output / "candidate-evidence" / "AUTO-001-absence-verification.json").is_file()
+    assert result["candidate_results"][0]["constructor_api_absence_verified"] is True
+    assert result["candidate_results"][0]["behavioural_novelty_proven"] is False
 
     package = Path(result["qualified_tasks"][0]["task_package"])
 
@@ -323,3 +373,129 @@ def test_factory_runs_candidate_through_package_qualification(
     assert (output / "generation-records" / "distinctness.json").is_file()
     assert (output / "candidate-results.json").is_file()
     assert (output / "qualified-tasks.json").is_file()
+
+def make_absence_probe(probe_id="AUTO-001-P001"):
+    return {
+        "id": probe_id,
+        "module": "demo.core",
+        "symbol": "Widget",
+        "keyword": "new_option",
+        "kwargs": {"new_option": True},
+    }
+
+
+def make_absence_result(probe=None):
+    probe = probe or make_absence_probe()
+    return {
+        "candidate_id": probe["id"],
+        "status": "absent_at_constructor_api",
+        "module": probe["module"],
+        "symbol": probe["symbol"],
+        "keyword": probe["keyword"],
+        "return_code": 0,
+        "scope": "constructor_api_only",
+        "behavioural_novelty_proven": False,
+    }
+
+
+def make_absence_report(probes=None, results=None):
+    probes = probes or [make_absence_probe()]
+    results = results if results is not None else [make_absence_result(probe) for probe in probes]
+    statuses = [item.get("status") for item in results]
+    return {
+        "schema_version": "1.0",
+        "verification_method": "isolated_runtime_constructor_probe",
+        "summary": {
+            "total_probes": len(results),
+            "absent_at_constructor_api": statuses.count("absent_at_constructor_api"),
+            "keyword_accepted": statuses.count("keyword_accepted"),
+            "inconclusive": statuses.count("inconclusive"),
+            "other_results": sum(
+                status not in {
+                    "absent_at_constructor_api", "keyword_accepted", "inconclusive"
+                }
+                for status in statuses
+            ),
+        },
+        "behavioural_novelty_claim": False,
+        "results": results,
+    }
+
+
+def test_absence_report_accepts_complete_matching_absence_evidence():
+    probes = [make_absence_probe(), make_absence_probe("AUTO-001-P002")]
+    report = make_absence_report(probes)
+
+    assert factory._absence_report_passes(report, probes) is True
+
+
+@pytest.mark.parametrize(
+    "probe_status",
+    ["keyword_accepted", "inconclusive", "timeout", "error", "wrong_source"],
+)
+def test_absence_report_rejects_non_absent_probe_status(probe_status):
+    probe = make_absence_probe()
+    result = make_absence_result(probe)
+    result["status"] = probe_status
+    report = make_absence_report([probe], [result])
+
+    assert factory._absence_report_passes(report, [probe]) is False
+
+
+def test_absence_report_rejects_missing_probe_result():
+    probes = [make_absence_probe(), make_absence_probe("AUTO-001-P002")]
+    report = make_absence_report(probes[:1])
+
+    assert factory._absence_report_passes(report, probes) is False
+
+
+def test_absence_report_rejects_duplicate_probe_result_ids():
+    probe = make_absence_probe()
+    report = make_absence_report([probe], [make_absence_result(probe), make_absence_result(probe)])
+
+    assert factory._absence_report_passes(report, [probe]) is False
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("module", "other.module"),
+        ("symbol", "OtherWidget"),
+        ("keyword", "different_option"),
+        ("scope", "behavioural_novelty"),
+        ("return_code", 1),
+        ("behavioural_novelty_proven", True),
+    ],
+)
+def test_absence_report_rejects_mismatched_or_untrusted_result_fields(field, value):
+    probe = make_absence_probe()
+    result = make_absence_result(probe)
+    result[field] = value
+    report = make_absence_report([probe], [result])
+
+    assert factory._absence_report_passes(report, [probe]) is False
+
+
+def test_absence_report_rejects_unknown_or_duplicate_probe_ids():
+    probe = make_absence_probe()
+    result = make_absence_result(probe)
+    result["candidate_id"] = "UNKNOWN-PROBE"
+    report = make_absence_report([probe], [result])
+
+    assert factory._absence_report_passes(report, [probe]) is False
+
+
+def test_absence_report_rejects_incorrect_summary_counts():
+    probe = make_absence_probe()
+    report = make_absence_report([probe])
+    report["summary"]["absent_at_constructor_api"] = 0
+
+    assert factory._absence_report_passes(report, [probe]) is False
+
+
+def test_absence_report_rejects_claim_of_behavioural_novelty():
+    probe = make_absence_probe()
+    report = make_absence_report([probe])
+    report["behavioural_novelty_claim"] = True
+
+    assert factory._absence_report_passes(report, [probe]) is False

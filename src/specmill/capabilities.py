@@ -72,23 +72,27 @@ class CapabilityAnalyzer:
             qualified_name,
             [],
         ).append(symbol)
+    def _qualify_module(self, module_name: str) -> str:
+            """Return a fully qualified package module name."""
+            if module_name == self.package_name:
+                return module_name
+            if module_name.startswith(f"{self.package_name}."):
+                return module_name
+            if module_name:
+                return f"{self.package_name}.{module_name}"
+            return self.package_name
 
     def _build_symbol_inventory(self) -> None:
         """Extract modules, classes, methods and functions."""
-
         for module in self.analysis.modules:
             module_name = module["module"]
             module_path = module["path"]
-
-            qualified_module = self.package_name
-
-            if module_name:
-                qualified_module += f".{module_name}"
-
+            qualified_module = self._qualify_module(module_name)
             module_is_internal = any(
                 part.startswith("_")
                 for part in qualified_module.split(".")
-        )
+    )
+
 
             self._register_symbol({
                 "symbol_id": f"module:{qualified_module}",

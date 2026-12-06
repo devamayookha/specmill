@@ -1,7 +1,11 @@
 """Static analysis adapter for Python repositories."""
 
 import ast
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 compatibility
+    import tomli as tomllib
 
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -327,7 +331,8 @@ class PythonRepositoryAdapter:
         if parts[-1] == "__init__":
             parts.pop()
 
-        module_name = ".".join(parts)
+        module_parts = [package_root.name, *parts]
+        module_name = ".".join(module_parts)
 
         class_nodes = [
             node

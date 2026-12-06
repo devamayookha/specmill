@@ -8,6 +8,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
+from specmill.absence_verification import verify_candidate_absences
 from specmill.adapters.python import PythonRepositoryAdapter
 from specmill.baseline import run_baseline
 from specmill.capabilities import build_capability_inventory
@@ -369,6 +370,116 @@ def _package_node_ids(node_ids: list[str] | tuple[str, ...]) -> list[str]:
     return result
 
 
+def _absence_report_passes(
+    report: Mapping[str, Any],
+    probes: list[Mapping[str, Any]],
+) -> bool:
+    """Validate that every submitted probe has a matching, successful result.
+
+    The verifier currently stores the submitted probe ID in ``candidate_id``.
+    This is a historical field name; its value must still match the probe ID.
+    """
+    if not isinstance(report, Mapping) or not isinstance(probes, list) or not probes:
+        return False
+
+    if (
+        report.get("schema_version") != "1.0"
+        or report.get("verification_method") != "isolated_runtime_constructor_probe"
+        or report.get("behavioural_novelty_claim") is not False
+    ):
+        return False
+
+    summary = report.get("summary")
+    results = report.get("results")
+    if not isinstance(summary, Mapping) or not isinstance(results, list):
+        return False
+
+    required_summary_counts = {
+        "total_probes",
+        "absent_at_constructor_api",
+        "keyword_accepted",
+        "inconclusive",
+        "other_results",
+    }
+    if not required_summary_counts.issubset(summary):
+        return False
+
+    expected_by_id: dict[str, Mapping[str, Any]] = {}
+    for probe in probes:
+        if not isinstance(probe, Mapping):
+            return False
+        probe_id = probe.get("id")
+        if not isinstance(probe_id, str) or not probe_id or probe_id in expected_by_id:
+            return False
+        if not all(
+            isinstance(probe.get(field), str) and probe.get(field)
+            for field in ("module", "symbol", "keyword")
+        ):
+            return False
+        expected_by_id[probe_id] = probe
+
+    if len(results) != len(expected_by_id):
+        return False
+
+    observed_by_id: dict[str, Mapping[str, Any]] = {}
+    for result in results:
+        if not isinstance(result, Mapping):
+            return False
+
+        probe_id = result.get("candidate_id")
+        if (
+            not isinstance(probe_id, str)
+            or probe_id not in expected_by_id
+            or probe_id in observed_by_id
+        ):
+            return False
+
+        probe = expected_by_id[probe_id]
+        if any(
+            result.get(field) != probe.get(field)
+            for field in ("module", "symbol", "keyword")
+        ):
+            return False
+
+        if (
+            result.get("status") != "absent_at_constructor_api"
+            or result.get("scope") != "constructor_api_only"
+            or type(result.get("return_code")) is not int
+            or result.get("return_code") != 0
+            or result.get("behavioural_novelty_proven") is not False
+        ):
+            return False
+
+        observed_by_id[probe_id] = result
+
+    if set(observed_by_id) != set(expected_by_id):
+        return False
+
+    counts = {
+        "total_probes": len(results),
+        "absent_at_constructor_api": sum(
+            item.get("status") == "absent_at_constructor_api" for item in results
+        ),
+        "keyword_accepted": sum(
+            item.get("status") == "keyword_accepted" for item in results
+        ),
+        "inconclusive": sum(
+            item.get("status") == "inconclusive" for item in results
+        ),
+        "other_results": sum(
+            item.get("status") not in {
+                "absent_at_constructor_api", "keyword_accepted", "inconclusive"
+            }
+            for item in results
+        ),
+    }
+
+    return all(
+        type(summary.get(key)) is int and summary.get(key) == value
+        for key, value in counts.items()
+    )
+
+
 def _record_candidate(
     path: Path,
     candidate_results: list[dict[str, Any]],
@@ -525,9 +636,56 @@ def run_factory_pipeline(
         == "ready_for_absence_verification"
     ]
 
-    if len(structurally_valid) < 2:
+    # Runtime-check each structurally valid candidate before distinctness,
+    # source inspection, or implementation generation.
+    absence_reports: dict[str, dict[str, Any]] = {}
+    absence_passed: list[Mapping[str, Any]] = []
+    absence_errors: dict[str, str] = {}
+
+    for candidate in structurally_valid:
+        candidate_id = candidate["id"]
+        stage_path = candidate_evidence / f"{candidate_id}-absence-verification.json"
+        try:
+            probes = candidate.get("absence_probes")
+            if not isinstance(probes, list) or not probes:
+                raise FactoryPipelineError(
+                    "Candidate has no valid absence_probes list."
+                )
+
+            report = verify_candidate_absences(
+                repository_root=verification.root,
+                probes=probes,
+                timeout_seconds=min(float(timeout_seconds), 30.0),
+            )
+            _write_json(stage_path, report)
+            absence_reports[candidate_id] = report
+
+            if not _absence_report_passes(report, probes):
+                statuses = [
+                    item.get("status", "missing_status")
+                    for item in report.get("results", [])
+                    if isinstance(item, Mapping)
+                ]
+                absence_errors[candidate_id] = (
+                    "Runtime absence verification did not establish absence "
+                    f"for every probe: {statuses}"
+                )
+            else:
+                absence_passed.append(candidate)
+        except Exception as exc:
+            absence_errors[candidate_id] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+            _write_json(stage_path, {
+                "status": "verification_error",
+                "candidate_id": candidate_id,
+                "error": absence_errors[candidate_id],
+                "behavioural_novelty_claim": False,
+            })
+
+    if len(absence_passed) < 2:
         distinctness = {
-            "method": "not_run_insufficient_candidates",
+            "method": "not_run_insufficient_absence_verified_candidates",
             "semantic_distinctness_proven": False,
             "human_review_required": True,
             "decisions": [],
@@ -539,7 +697,7 @@ def run_factory_pipeline(
         )
         distinctness = screen_candidate_distinctness(
             reviewer,
-            structurally_valid,
+            absence_passed,
         )
 
     _write_json(output / "distinctness-review.json", distinctness)
@@ -563,6 +721,16 @@ def run_factory_pipeline(
                 raise FactoryPipelineError(
                     "Candidate failed structural evaluation: "
                     + "; ".join(structural.get("issues", []))
+                )
+
+            stage = "runtime_absence_verification"
+            if candidate_id in absence_errors:
+                raise FactoryPipelineError(absence_errors[candidate_id])
+            if candidate_id not in absence_reports or not _absence_report_passes(
+                absence_reports[candidate_id], candidate.get("absence_probes", [])
+            ):
+                raise FactoryPipelineError(
+                    "Candidate did not pass runtime absence verification."
                 )
 
             stage = "distinctness_screen"
@@ -668,6 +836,9 @@ def run_factory_pipeline(
                 "local_validation": validation_data,
                 "harbor_report": harbor_report,
                 "distinctness_review": decision,
+                "absence_verification": absence_reports[candidate_id],
+                "constructor_api_absence_verified": True,
+                "behavioural_novelty_proven": False,
                 "semantic_distinctness_proven": False,
             }
 
@@ -703,6 +874,7 @@ def run_factory_pipeline(
         "proposal_count_requested": candidate_count,
         "proposal_count_generated": len(proposals),
         "structurally_valid_count": len(structurally_valid),
+        "absence_verified_count": len(absence_passed),
         "qualified_task_count": len(qualified),
         "target_met": target_met,
         "candidate_results": candidate_results,
@@ -714,6 +886,7 @@ def run_factory_pipeline(
             "packages": str(tasks_dir),
         },
         "limitations": [
+            "Runtime absence verification establishes constructor API-level keyword absence only, not behavioural novelty.",
             "Model-assisted distinctness screening is not proof of semantic novelty.",
             "Human review of feature behaviour remains necessary.",
             "Static symbol references guide regression selection but do not prove coverage.",

@@ -4,6 +4,7 @@ import pytest
 
 from specmill.proposal_generation import (
     FeatureProposalError,
+    _validate_absence_probes,
     build_proposal_prompt,
     generate_feature_proposals,
     parse_feature_proposals,
@@ -16,11 +17,17 @@ def discovery_context():
         "repository": {"name": "click"},
         "package": {"name": "click"},
         "modules": [
-            {"path": "click/types.py", "module": "types"}
+            {
+                "path": "click/types.py",
+                "module": "click.types",
+            }
         ],
         "symbols": [
-            {"qualified_name": "click.types.Choice"}
-        ],
+    {
+        "qualified_name": "click.types.Choice",
+        "kind": "class",
+    }
+],
         "symbol_reference_index": [
             "click.types.Choice",
             "click.types.Hidden",
@@ -34,6 +41,8 @@ def make_candidate(
     title="Feature One",
     symbol="click.types.Choice",
     signature="distinct-feature-one",
+    module="click.types",
+    keyword="enable_aliases",
 ):
     return {
         "title": title,
@@ -53,6 +62,17 @@ def make_candidate(
             "Scenario three.",
         ],
         "behaviour_signature": signature,
+        "absence_probes": [
+            {
+                "module": module,
+                "symbol": symbol.rsplit(".", 1)[-1],
+                "keyword": keyword,
+                "kwargs": {
+                    "choices": ["one", "two"],
+                    keyword: True,
+                },
+            }
+        ],
     }
 
 
@@ -76,6 +96,7 @@ def test_valid_proposals_receive_automatic_ids(discovery_context):
         make_candidate(
             title="Feature Two",
             signature="distinct-feature-two",
+            keyword="enable_suggestions",
         ),
     )
 
@@ -90,6 +111,27 @@ def test_valid_proposals_receive_automatic_ids(discovery_context):
     assert result[0]["id"] == "CLICK-001"
     assert result[1]["id"] == "CLICK-002"
 
+    assert result[0]["absence_probes"][0]["id"] == (
+        "AUTO-001-P001"
+    )
+
+    assert result[1]["absence_probes"][0]["id"] == (
+        "AUTO-002-P001"
+    )
+
+
+def test_probe_uses_package_qualified_import_path(discovery_context):
+    result = parse_feature_proposals(
+        response_for(make_candidate()),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    probe = result[0]["absence_probes"][0]
+
+    assert probe["module"] == "click.types"
+    assert probe["symbol"] == "Choice"
+
 
 def test_invented_repository_symbol_is_rejected(discovery_context):
     response = response_for(
@@ -100,12 +142,15 @@ def test_invented_repository_symbol_is_rejected(discovery_context):
         parse_feature_proposals(response, discovery_context, 1)
 
 
-def test_duplicate_behaviour_signatures_are_rejected(discovery_context):
+def test_duplicate_behaviour_signatures_are_rejected(
+    discovery_context,
+):
     response = response_for(
         make_candidate(signature="same behaviour"),
         make_candidate(
             title="Another Feature",
             signature="same-behaviour",
+            keyword="enable_suggestions",
         ),
     )
 
@@ -113,15 +158,134 @@ def test_duplicate_behaviour_signatures_are_rejected(discovery_context):
         parse_feature_proposals(response, discovery_context, 2)
 
 
-def test_insufficient_acceptance_criteria_are_rejected(discovery_context):
+def test_insufficient_acceptance_criteria_are_rejected(
+    discovery_context,
+):
     candidate = make_candidate()
     candidate["acceptance_criteria"] = ["Only one criterion."]
 
-    with pytest.raises(FeatureProposalError, match="acceptance_criteria"):
+    with pytest.raises(
+        FeatureProposalError,
+        match="acceptance_criteria",
+    ):
         parse_feature_proposals(
             response_for(candidate),
             discovery_context,
             1,
+        )
+
+
+def test_missing_absence_probe_is_rejected(discovery_context):
+    candidate = make_candidate()
+    del candidate["absence_probes"]
+
+    with pytest.raises(FeatureProposalError, match="absence_probes"):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+
+
+def test_invalid_probe_module_is_rejected(discovery_context):
+    candidate = make_candidate(module="invented.module")
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="importable module",
+    ):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+
+
+def test_probe_symbol_must_be_related(discovery_context):
+    candidate = make_candidate()
+    candidate["absence_probes"][0]["symbol"] = "Hidden"
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="related_symbols",
+    ):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+
+def test_probe_rejects_function_symbols(discovery_context):
+    function_name = "click.types.some_function"
+
+    discovery_context["symbols"].append(
+        {
+            "qualified_name": function_name,
+            "kind": "function",
+        }
+    )
+
+    discovery_context["symbol_reference_index"].append(
+        function_name
+    )
+
+    candidate = make_candidate(
+        symbol=function_name,
+    )
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="class",
+    ):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+def test_probe_kwargs_must_contain_keyword(discovery_context):
+    candidate = make_candidate()
+    candidate["absence_probes"][0]["kwargs"] = {
+        "choices": ["one", "two"]
+    }
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="kwargs must contain",
+    ):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+
+
+def test_invalid_probe_keyword_is_rejected(discovery_context):
+    candidate = make_candidate()
+    candidate["absence_probes"][0]["keyword"] = "not-valid"
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="constructor keyword",
+    ):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            1,
+        )
+
+
+def test_non_serializable_probe_arguments_are_rejected():
+    candidate = make_candidate()
+    candidate["absence_probes"][0]["kwargs"]["choices"] = object()
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="JSON-serializable",
+    ):
+        _validate_absence_probes(
+            candidate,
+            candidate_index=1,
+            valid_modules={"click.types"},
         )
 
 
@@ -156,13 +320,20 @@ def test_provider_failure_is_wrapped(discovery_context):
         )
 
 
-def test_prompt_contains_complete_symbol_reference_index(discovery_context):
-    prompt = build_proposal_prompt(discovery_context, candidate_count=5)
+def test_prompt_contains_complete_symbol_reference_index(
+    discovery_context,
+):
+    prompt = build_proposal_prompt(
+        discovery_context,
+        candidate_count=5,
+    )
 
     assert "click.types.Choice" in prompt
     assert "click.types.Hidden" in prompt
     assert "Do not propose bug fixes" in prompt
     assert "independently testable" in prompt
+    assert "absence_probes" in prompt
+    assert "click.types" in prompt
 
 
 def test_provider_receives_prompt_and_returns_validated_proposals(
@@ -185,7 +356,10 @@ def test_provider_receives_prompt_and_returns_validated_proposals(
 
 def test_invalid_candidate_count_is_rejected(discovery_context):
     with pytest.raises(FeatureProposalError):
-        build_proposal_prompt(discovery_context, candidate_count=0)
+        build_proposal_prompt(
+            discovery_context,
+            candidate_count=0,
+        )
 
 
 def test_markdown_wrapped_json_is_supported(discovery_context):
@@ -202,4 +376,3 @@ def test_markdown_wrapped_json_is_supported(discovery_context):
     )
 
     assert result[0]["id"] == "AUTO-001"
-

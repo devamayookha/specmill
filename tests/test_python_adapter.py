@@ -80,12 +80,12 @@ def test_analyzes_python_package(tmp_path):
 
     module_names = {module["module"] for module in result.modules}
 
-    assert "" in module_names
-    assert "core" in module_names
+    assert "demo" in module_names
+    assert "demo.core" in module_names
 
     core_module = next(
         module for module in result.modules
-        if module["module"] == "core"
+        if module["module"] == "demo.core"
     )
 
     assert "Calculator" in core_module["classes"]
@@ -222,7 +222,7 @@ async def calculate_async(value: str) -> str:
 
     core = next(
         module for module in result.modules
-        if module["module"] == "core"
+        if module["module"] == "demo.core"
     )
 
     # Class-level information

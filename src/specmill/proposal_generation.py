@@ -1,6 +1,7 @@
-﻿"""Provider-independent feature proposal generation for SpecMill."""
+"""Provider-independent feature proposal generation for SpecMill."""
 
 import json
+import keyword
 import re
 from collections.abc import Mapping
 from typing import Any, Protocol
@@ -23,6 +24,71 @@ def _normalise_signature(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", value.lower())
 
 
+def _is_dotted_identifier(value: str) -> bool:
+    """Return whether a value is a valid dotted Python identifier."""
+    if not isinstance(value, str) or not value:
+        return False
+
+    parts = value.split(".")
+
+    return all(
+        part.isidentifier() and not keyword.iskeyword(part)
+        for part in parts
+    )
+
+
+def _module_references(
+    modules: list[Any],
+) -> tuple[set[str], set[str]]:
+    """Return repository-relative paths and importable module names."""
+
+    paths = set()
+    importable_modules = set()
+
+    for module in modules:
+        if not isinstance(module, Mapping):
+            continue
+
+        path = module.get("path")
+        module_name = module.get("module")
+
+        if isinstance(path, str) and path:
+            paths.add(path)
+
+        if (
+            isinstance(module_name, str)
+            and _is_dotted_identifier(module_name)
+        ):
+            importable_modules.add(module_name)
+
+    return paths, importable_modules
+
+
+def _symbol_references(
+    symbols: list[Any],
+    symbol_index: Any,
+) -> set[str]:
+    """Build the allowed fully qualified symbol reference set."""
+
+    if symbol_index is None:
+        symbol_index = [
+            item.get("qualified_name")
+            for item in symbols
+            if isinstance(item, Mapping)
+        ]
+
+    if not isinstance(symbol_index, list):
+        raise FeatureProposalError(
+            "Invalid symbol reference index."
+        )
+
+    return {
+        value
+        for value in symbol_index
+        if isinstance(value, str) and value
+    }
+
+
 def build_proposal_prompt(
     discovery_context: Mapping[str, Any],
     candidate_count: int = 10,
@@ -43,6 +109,8 @@ def build_proposal_prompt(
             "Discovery context must contain modules and symbols."
         )
 
+    module_paths, importable_modules = _module_references(modules)
+
     if symbol_index is None:
         symbol_index = [
             item.get("qualified_name")
@@ -52,14 +120,6 @@ def build_proposal_prompt(
 
     if not isinstance(symbol_index, list):
         raise FeatureProposalError("Invalid symbol reference index.")
-
-    module_references = sorted({
-        value
-        for module in modules
-        if isinstance(module, Mapping)
-        for value in (module.get("path"), module.get("module"))
-        if isinstance(value, str) and value
-    })
 
     symbol_references = sorted({
         value
@@ -95,8 +155,9 @@ REQUIREMENTS:
 2. Do not propose bug fixes, cosmetic changes, renaming, or documentation-only work.
 3. Each candidate must introduce independently testable behaviour.
 4. Do not assume a feature is absent merely because static evidence is missing.
-5. Do not claim novelty or behavioural absence without source-level verification.
-6. Use only module references from the supplied module inventory.
+5. Do not claim novelty or behavioural absence without runtime verification.
+6. Use only repository-relative module paths from the supplied module inventory
+   in affected_modules.
 7. Use only fully qualified symbol names from symbol_reference_index.
 8. Prefer symbols with sufficient implementation context in the supplied symbols.
 9. Give every feature a distinct behavioural scope.
@@ -105,6 +166,27 @@ REQUIREMENTS:
 12. Include at least three independently testable scenarios.
 13. Make the implementation scope realistic for a task with reference code,
     feature tests, regression tests and a runnable environment.
+
+ABSENCE VERIFICATION REQUIREMENTS:
+
+14. Every candidate MUST include at least one absence_probes entry.
+15. The current verifier only supports Python constructor-keyword checks.
+16. Therefore, propose features that can genuinely be expressed as a new
+    constructor keyword on an existing repository class.
+17. Do not use function calls, CLI options, methods, properties, or unrelated
+    API changes as constructor probes.
+18. Each probe must identify an importable module from the supplied module
+    inventory.
+19. Each probe's symbol must be a class or constructor-bearing symbol listed
+    in the candidate's related_symbols.
+20. The keyword must be a plausible new constructor keyword that the existing
+    implementation does not currently accept.
+21. The kwargs object must contain the proposed keyword.
+22. Include enough valid existing constructor arguments to reach the keyword
+    validation. Avoid arguments that would cause unrelated constructor errors.
+23. Do not claim that an absent constructor keyword proves behavioural novelty.
+24. If a feature cannot be meaningfully verified through this mechanism,
+    do not propose it.
 
 OUTPUT FORMAT:
 
@@ -120,7 +202,7 @@ Use this structure:
       "user_benefit": "Concrete benefit",
       "change_type": "feature",
       "affected_modules": ["repository-relative/module.py"],
-      "related_symbols": ["package.module.Symbol"],
+      "related_symbols": ["package.module.ClassName"],
       "acceptance_criteria": [
         "Concrete criterion 1",
         "Concrete criterion 2",
@@ -131,17 +213,174 @@ Use this structure:
         "Independently testable scenario 2",
         "Independently testable scenario 3"
       ],
-      "behaviour_signature": "unique-normalized-behaviour-description"
+      "behaviour_signature": "unique-normalized-behaviour-description",
+      "absence_probes": [
+        {{
+          "module": "package.module",
+          "symbol": "ClassName",
+          "keyword": "new_keyword",
+          "kwargs": {{
+            "existing_argument": "valid_value",
+            "new_keyword": true
+          }}
+        }}
+      ]
     }}
   ]
 }}
 
-Do not generate candidate IDs. SpecMill assigns IDs after validation.
+IMPORTANT:
+
+- Do not generate candidate IDs. SpecMill assigns candidate and probe IDs.
+- Do not generate a probe ID.
+- The probe module must be an importable dotted Python module name.
+- The probe symbol must be the class name, not a fully qualified name.
+- The fully qualified class name must appear in related_symbols.
+- The proposed keyword must be present in kwargs.
+- Do not fabricate existing constructor arguments.
+- Use only the repository evidence supplied below.
 
 REPOSITORY EVIDENCE:
 
 {json.dumps(payload, indent=2, ensure_ascii=False)}
 """.strip()
+
+
+def _validate_absence_probes(
+    candidate: Mapping[str, Any],
+    candidate_index: int,
+    valid_modules: set[str],
+    valid_classes: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Validate and assign IDs to constructor-keyword absence probes."""
+
+    probes = candidate.get("absence_probes")
+
+    if not isinstance(probes, list) or not probes:
+        raise FeatureProposalError(
+            f"Proposal {candidate_index} must contain at least "
+            "one absence_probes entry."
+        )
+
+    related_symbols = candidate.get("related_symbols", [])
+    validated_probes = []
+    seen_probes = set()
+
+    for probe_index, probe in enumerate(probes, start=1):
+        if not isinstance(probe, Mapping):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "must be a JSON object."
+            )
+
+        required = {"module", "symbol", "keyword", "kwargs"}
+        missing = required.difference(probe)
+
+        if missing:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                f"is missing fields: {sorted(missing)}"
+            )
+
+        module = probe.get("module")
+        symbol = probe.get("symbol")
+        proposed_keyword = probe.get("keyword")
+        kwargs = probe.get("kwargs")
+
+        if (
+            not isinstance(module, str)
+            or not _is_dotted_identifier(module)
+            or module not in valid_modules
+        ):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "references an invalid or unavailable importable module."
+            )
+
+        if (
+            not isinstance(symbol, str)
+            or not symbol.isidentifier()
+            or keyword.iskeyword(symbol)
+        ):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "has an invalid Python symbol name."
+            )
+
+        qualified_symbol = f"{module}.{symbol}"
+
+        if qualified_symbol not in related_symbols:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "must reference a class listed in related_symbols."
+            )
+
+        if (
+            valid_classes is not None
+            and qualified_symbol not in valid_classes
+        ):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "must reference a class, not a function or other symbol."
+            )
+
+        if (
+            not isinstance(proposed_keyword, str)
+            or not proposed_keyword.isidentifier()
+            or keyword.iskeyword(proposed_keyword)
+        ):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "has an invalid proposed constructor keyword."
+            )
+
+        if not isinstance(kwargs, Mapping):
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "must contain a kwargs object."
+            )
+
+        if proposed_keyword not in kwargs:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "kwargs must contain the proposed keyword."
+            )
+
+        try:
+            serialized_kwargs = json.dumps(dict(kwargs))
+            normalized_kwargs = json.loads(serialized_kwargs)
+        except (TypeError, ValueError) as exc:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index}, probe {probe_index} "
+                "contains non-JSON-serializable constructor arguments."
+            ) from exc
+
+        probe_identity = (
+            module,
+            symbol,
+            proposed_keyword,
+        )
+
+        if probe_identity in seen_probes:
+            raise FeatureProposalError(
+                f"Proposal {candidate_index} contains duplicate "
+                "absence probes."
+            )
+
+        seen_probes.add(probe_identity)
+
+        validated_probes.append({
+            "id": (
+                f"AUTO-{candidate_index:03d}"
+                f"-P{probe_index:03d}"
+            ),
+            "module": module,
+            "symbol": symbol,
+            "keyword": proposed_keyword,
+            "kwargs": normalized_kwargs,
+        })
+
+    return validated_probes
 
 
 def parse_feature_proposals(
@@ -178,7 +417,9 @@ def parse_feature_proposals(
         ) from exc
 
     if not isinstance(data, Mapping):
-        raise FeatureProposalError("Provider response must be a JSON object.")
+        raise FeatureProposalError(
+            "Provider response must be a JSON object."
+        )
 
     candidates = data.get("candidates")
 
@@ -189,32 +430,37 @@ def parse_feature_proposals(
 
     if len(candidates) != candidate_count:
         raise FeatureProposalError(
-            f"Expected {candidate_count} proposals; received {len(candidates)}."
+            f"Expected {candidate_count} proposals; "
+            f"received {len(candidates)}."
         )
 
     modules = discovery_context.get("modules", [])
     symbols = discovery_context.get("symbols", [])
     symbol_index = discovery_context.get("symbol_reference_index")
 
-    valid_modules = {
-        value
-        for module in modules
-        if isinstance(module, Mapping)
-        for value in (module.get("path"), module.get("module"))
-        if isinstance(value, str) and value
+    if not isinstance(modules, list) or not isinstance(symbols, list):
+        raise FeatureProposalError(
+            "Discovery context must contain modules and symbols."
+        )
+
+    module_paths, valid_modules = _module_references(modules)
+
+    valid_symbols = _symbol_references(
+        symbols=symbols,
+        symbol_index=symbol_index,
+    )
+
+    valid_classes = {
+        item["qualified_name"]
+        for item in symbols
+        if (
+            isinstance(item, Mapping)
+            and item.get("kind") == "class"
+            and isinstance(item.get("qualified_name"), str)
+        )
     }
 
-    if symbol_index is None:
-        symbol_index = [
-            item.get("qualified_name")
-            for item in symbols
-            if isinstance(item, Mapping)
-        ]
-
-    valid_symbols = {
-        value for value in symbol_index
-        if isinstance(value, str) and value
-    }
+    valid_modules_and_paths = valid_modules | module_paths
 
     required_strings = (
         "title",
@@ -245,7 +491,7 @@ def parse_feature_proposals(
             )
 
         for field, allowed in (
-            ("affected_modules", valid_modules),
+            ("affected_modules", valid_modules_and_paths),
             ("related_symbols", valid_symbols),
         ):
             values = candidate.get(field)
@@ -292,7 +538,16 @@ def parse_feature_proposals(
         seen_signatures.add(signature)
 
         result = dict(candidate)
+
         result["id"] = f"{id_prefix}-{index:03d}"
+
+        result["absence_probes"] = _validate_absence_probes(
+            candidate=candidate,
+            candidate_index=index,
+            valid_modules=valid_modules,
+            valid_classes=valid_classes,
+        )
+
         validated.append(result)
 
     return validated
