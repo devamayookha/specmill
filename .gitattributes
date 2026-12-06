@@ -1,0 +1,2 @@
+*.patch text eol=lf
+examples/generated-tasks/click-choice-aliases-rebuilt/tests/test.sh text eol=lf
