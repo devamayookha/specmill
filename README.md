@@ -1,85 +1,150 @@
-# SpecMill — AI Coding Task Factory
+<div align="center">
 
-**Innodata AI Hackathon 2026 · Track 1: Coding Task Factory**
+# ⚙️ SpecMill
+### From open-source repositories to reproducible coding tasks.
 
-SpecMill is a Python-based, model-assisted pipeline that analyses a pinned open-source repository, proposes feature-development tasks, generates reference implementations and feature tests, selects existing regression tests, packages tasks for Harbor, and records qualification evidence.
+<p>
+  <img src="https://img.shields.io/badge/Innodata_AI_Hackathon-2026-6C4CE4?style=for-the-badge" alt="Innodata AI Hackathon 2026">
+  <img src="https://img.shields.io/badge/Track-01%20%7C%20Coding%20Task%20Factory-EC6B35?style=for-the-badge" alt="Track 1 Coding Task Factory">
+  <img src="https://img.shields.io/badge/Team-Kalibre-0B8F87?style=for-the-badge" alt="Team Kalibre">
+</p>
 
-The current demonstration target is **Click 8.5.1**, pinned to commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`.
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Harbor-0.25.x-6F42C1?style=flat-square" alt="Harbor 0.25.x">
+  <img src="https://img.shields.io/badge/Execution-Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Tests-pytest-0A9EDC?style=flat-square" alt="pytest">
+  <img src="https://img.shields.io/badge/License-MIT-2E8B57?style=flat-square" alt="MIT License">
+</p>
 
-> **Scope:** The implemented repository adapter is Python-specific and the pipeline is currently preflighted for Click. This repository does not claim language-agnostic repository support.
+**A model-assisted task-generation pipeline that analyses a pinned software repository, proposes feature-development work, creates reference patches and tests, and packages candidates for Harbor validation.**
 
-## What the factory produces
+[Repository](https://github.com/devamayookha/specmill) · [Demo Runbook](docs/DEMO_RUNBOOK.md) · [Implementation & Validation](docs/IMPLEMENTATION_AND_VALIDATION.md) · [Sample Validation Evidence](docs/validation/SAMPLE-TASKS-HARBOR-VALIDATION.md)
 
-A generated task package contains:
+</div>
+
+---
+
+## 👥 Team Kalibre
+
+**Competition:** Innodata AI Hackathon 2026  
+**Track:** Track 1 — Coding Task Factory
+
+**Team members:**
+
+- Kanisha M
+- B R Devamayookha
+- Harshan S
+
+---
+
+## 💡 What is SpecMill?
+
+Turning an existing software repository into useful coding tasks takes more than asking an AI model to invent feature ideas. A task must be grounded in the real codebase, be implementable, include tests that detect the missing feature, preserve existing behaviour, and run in a reproducible environment.
+
+**SpecMill is being built to automate that workflow.** It takes a repository at a known commit and moves through repository verification, source and test analysis, feature-candidate generation, validation gates, reference implementation and test generation, task packaging, and Harbor qualification.
+
+> **Demonstration target:** [`pallets/click`](https://github.com/pallets/click), Click **8.5.1**, pinned to commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`.
+
+## 🧭 How the factory works
+
+```mermaid
+flowchart TD
+    A[Open-source repository + pinned commit] --> B[Verify remote, SHA and clean tree]
+    B --> C[Run baseline tests]
+    C --> D[Analyse Python modules and symbols]
+    D --> E[Build capability and test-reference indexes]
+    E --> F[Generate feature candidates]
+    F --> G[Structural checks + distinctness screening]
+    G --> H[Allowlisted runtime absence probes]
+    H --> I[Extract bounded source context]
+    I --> J[Generate reference patch + feature tests]
+    J --> K[Select regression tests]
+    K --> L[Local NOP / Oracle checks]
+    L --> M[Package task for Harbor]
+    M --> N[Harbor qualification + evidence]
+```
+
+### 🔍 Engineering gates
+
+| Gate | Why it exists |
+|---|---|
+| Repository integrity | Confirms the expected remote, pinned commit and clean working tree. |
+| Baseline tests | Records the behaviour of the unmodified repository. |
+| Repository-grounded proposals | Constrains candidates to discovered modules and indexed symbols. |
+| Absence verification | Uses allowlisted, isolated checks for supported API gaps. |
+| Source-context control | Supplies relevant bounded source excerpts instead of oversized whole modules. |
+| Regression selection | Uses direct symbol-reference evidence and fails closed when evidence is insufficient. |
+| Local + Harbor validation | Tests both the unmodified baseline and the reference implementation. |
+
+## 📦 What a task package contains
+
+Each task is structured for repeatable execution rather than being only a prompt or feature description.
 
 ```text
 task-name/
-├── instruction.md
+├── instruction.md              # Feature requirements for the task solver
 ├── solution/
-│   ├── reference.patch
+│   ├── reference.patch         # Reference implementation
 │   └── solve.sh
 ├── tests/
-│   ├── fail_to_pass.json
-│   ├── pass_to_pass.json
+│   ├── fail_to_pass.json      # New feature tests
+│   ├── pass_to_pass.json      # Existing regression tests
 │   ├── run_tests.py
-│   └── feature and regression test files
+│   └── test_*.py
 ├── environment/
 │   └── Dockerfile
-└── task.toml
+└── task.toml                  # Harbor task metadata
 ```
 
-Every task starts from the same pinned Click commit. Feature tests and existing regression tests are maintained separately.
+## ✅ Sample task validation
 
-## Five qualified sample packages
+Five prepared sample packages have been individually validated with **Harbor 0.25.0** against the pinned Click baseline.
 
-The committed sample package set has been validated individually with Harbor 0.25.0.
+| Sample package | Feature tests | Regression tests | NOP | Oracle |
+|---|---:|---:|---:|---:|
+| Choice aliases | 8 | 7 | ✅ PASS · 0.0 | ✅ PASS · 1.0 |
+| JSON configuration-file source | 19 | 9 | ✅ PASS · 0.0 | ✅ PASS · 1.0 |
+| Configurable default subcommand | 12 | 9 | ✅ PASS · 0.0 | ✅ PASS · 1.0 |
+| Environment colour controls | 5 | 10 | ✅ PASS · 0.0 | ✅ PASS · 1.0 |
+| Response-file expansion | 21 | 9 | ✅ PASS · 0.0 | ✅ PASS · 1.0 |
+| **Total** | **65** | **44** | **5/5 passed** | **5/5 passed** |
 
-| Sample | Feature tests | Regression tests | NOP | Oracle |
-|---|---:|---:|---|---|
-| Choice aliases | 8 | 7 | PASS · 0.0 | PASS · 1.0 |
-| JSON configuration-file source | 19 | 9 | PASS · 0.0 | PASS · 1.0 |
-| Configurable default subcommand | 12 | 9 | PASS · 0.0 | PASS · 1.0 |
-| Environment colour controls | 5 | 10 | PASS · 0.0 | PASS · 1.0 |
-| Response-file expansion | 21 | 9 | PASS · 0.0 | PASS · 1.0 |
-| **Total** | **65** | **44** | **5/5** | **5/5** |
+### Understanding the two Harbor modes
 
-The machine-readable index and per-task Harbor reports are under `docs/validation/evidence/2026-12-06/`. These results validate the five prepared sample packages. **They do not, by themselves, prove that one autonomous factory execution generated all five.** A completed end-to-end run must be demonstrated by a retained `pipeline-summary.json` with `target_met: true` and five qualified task records.
+- **NOP — no patch:** the original repository is tested. Feature tests should fail while existing regression tests pass. Expected reward: `0.0`.
+- **Oracle — reference patch applied:** feature tests and regression tests should pass. Expected reward: `1.0`.
 
-## Architecture
+Detailed reports and the machine-readable evidence index are available in [`docs/validation/evidence/2026-12-06/`](docs/validation/evidence/2026-12-06/).
 
-The factory stages are:
+> ⚠️ **Evidence boundary:** these results validate five prepared sample packages individually. They do **not** establish that one autonomous SpecMill execution generated all five. That stronger claim requires a retained `pipeline-summary.json` showing `target_met: true` and five qualified task records. Do not interpret the sample-package results as proof of that run.
 
-1. Verify repository URL, clean working tree and pinned base commit.
-2. Run the original repository test suite as a baseline.
-3. Analyse Python modules, classes, functions and public API information.
-4. Build a symbol inventory and static implementation-to-test references.
-5. Generate candidate feature specifications using a configured model provider.
-6. Apply deterministic structural checks and model-assisted distinctness screening.
-7. Verify narrowly defined API gaps with allowlisted isolated runtime probes: constructor keywords, method/callable signature parameters, and one fixed Click ProgressBar format token.
-8. Generate a reference patch and feature tests from bounded source context.
-9. Select existing regression tests using static symbol-reference evidence.
-10. Validate locally, assemble a Harbor task, and run NOP and Oracle.
-11. Record candidate outcomes, task artifacts and qualification evidence.
+## 🧰 Technology
 
-The pipeline records that runtime probes establish only the tested constructor/signature/formatter-token gap—not broader behavioural novelty. The ProgressBar token probe is restricted to one hard-coded Click handler; no model-authored Python or shell code is executed. Model-assisted distinctness is not proof, and static test references do not prove coverage.
+- **Python** — CLI and pipeline implementation
+- **Python AST** — repository and symbol analysis
+- **pytest** — automated tests
+- **Git** — pinned source baseline and patch handling
+- **Docker** — isolated task execution
+- **Harbor 0.25.x** — task qualification
+- **Model provider interface** — supports Claude Code CLI and OpenAI-compatible chat-completions providers
 
-See [Implementation and Validation](docs/IMPLEMENTATION_AND_VALIDATION.md) for module responsibilities, current scope, evidence and limitations. The earlier architecture and contract documents remain useful design history; the implementation note describes what is actually implemented.
+## 🚀 Quick start
 
-## Quick start
-
-### 1. Prerequisites
+### Prerequisites
 
 - Python 3.10 or later
 - Git
-- Docker Desktop / Docker Engine
+- Docker Desktop or Docker Engine
 - Harbor 0.25.x
 - A supported model provider configured through environment variables
 
-### 2. Install SpecMill
-
-Run in PowerShell from the repository root:
+### 1. Clone and install SpecMill
 
 ```powershell
+git clone https://github.com/devamayookha/specmill.git
+cd specmill
+
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -87,41 +152,30 @@ python -m pip install -e ".[dev]"
 python -m pip install "harbor==0.25.*"
 ```
 
-Check the tools:
+### 2. Configure a provider
 
-```powershell
-python --version
-specmill --version
-harbor --version
-docker info
-```
-
-### 3. Configure a model provider
-
-For an OpenAI-compatible endpoint:
+For an OpenAI-compatible provider, set the endpoint, provider name, model and API key in the shell environment:
 
 ```powershell
 $env:SPECMILL_PROVIDER = "openai-compatible"
-$env:SPECMILL_PROVIDER_NAME = "google-gemini-api"
-$env:SPECMILL_API_BASE_URL = "<provider-chat-completions-base-url>"
-$env:SPECMILL_MODEL = "<model-identifier>"
+$env:SPECMILL_PROVIDER_NAME = "<provider-name>"
+$env:SPECMILL_API_BASE_URL = "<chat-completions-base-url>"
+$env:SPECMILL_MODEL = "<model-id>"
 $env:SPECMILL_API_KEY = "<secret>"
 ```
 
-For the Gemini OpenAI-compatible interface, use the provider's documented base URL and an enabled model identifier. Keep the key in the shell environment; never commit it or include it in screenshots or evidence.
-
-The provider layer also supports an authenticated Claude Code CLI:
+Or use an authenticated Claude Code CLI:
 
 ```powershell
 $env:SPECMILL_PROVIDER = "claude-code"
 $env:SPECMILL_MODEL = "<optional-model-override>"
 ```
 
-The pipeline records the provider and model reported by the selected provider object. Preserve that run summary for disclosure.
+**Never commit API keys or expose them in screenshots or recordings.**
 
-### 4. Prepare an independent Click checkout
+### 3. Prepare the pinned Click checkout
 
-Do not run the factory against a repository containing a generated feature patch or local test modifications.
+Keep the target repository separate from the SpecMill repository and from generated task output.
 
 ```powershell
 $clickPath = Join-Path $env:USERPROFILE "click-factory-input"
@@ -132,11 +186,11 @@ git -C $clickPath rev-parse HEAD
 git -C $clickPath status --short
 ```
 
-The SHA must equal the pinned commit and the working tree must be clean.
+Confirm that `HEAD` equals the pinned SHA and that the working tree is clean.
 
-### 5. Run the factory
+### 4. Run the factory
 
-Use an output directory outside both repositories:
+Use a new output directory outside both repositories:
 
 ```powershell
 $outputPath = Join-Path $env:USERPROFILE "specmill-factory-output"
@@ -152,51 +206,49 @@ specmill factory `
   --harbor-timeout-seconds 1800
 ```
 
-An executable exit code alone is not enough. Inspect:
+Inspect the result:
 
 ```powershell
 Get-Content (Join-Path $outputPath "pipeline-summary.json") -Raw
 ```
 
-A successful five-task run must report `"target_met": true`, `"qualified_task_count": 5`, and five qualified task records. An incomplete run is still useful evidence, but it must be reported as incomplete.
+A successful five-task run must explicitly report `target_met: true`, `target_task_count: 5`, at least five qualified tasks, and five retained qualified-task records. An incomplete run must be reported as incomplete.
 
-For a guarded setup-and-run script and a walkthrough sequence, see [Demo Runbook](docs/DEMO_RUNBOOK.md) and `scripts/run_factory_demo.ps1`.
-
-## Tests
+## 🧪 Run the tests
 
 ```powershell
 python -m pytest -q
 ```
 
-The repository CI workflow runs the suite on Python 3.10 and 3.13 after it is merged to the shared branch.
+The repository CI workflow is configured for Python 3.10 and 3.13.
 
-## Validation interpretation
+## 🧱 Current scope and limitations
 
-- **NOP:** unmodified baseline; feature tests are expected to fail while regression tests pass. Expected reward: `0.0`.
-- **Oracle:** reference patch applied; feature and regression tests pass. Expected reward: `1.0`.
-- **Mutation check:** deliberately remove or revert the feature and confirm the feature tests fail again.
+- The implemented and demonstrated repository adapter is **Python-specific**, and the current demonstration target is Click. This is not yet a language-agnostic factory.
+- Runtime absence probes cover allowlisted constructor-keyword, method-signature, callable-signature and one fixed Click ProgressBar format-token check. These establish narrow API-surface gaps, not broad behavioural novelty.
+- Model-assisted distinctness screening requires human review.
+- Static symbol references help select regression tests but do not prove test coverage.
+- Model-generated proposals and patches are untrusted until they pass validation gates.
+- The prepared sample packages' Harbor results and a successful autonomous five-task run are separate claims; retain and report the actual pipeline summary.
 
-Inspect per-task reports, test counts, process errors and exceptions. A reward number without the underlying test and environment evidence is not sufficient.
+## 📚 Project documentation
 
-## Limitations
+| Document | Purpose |
+|---|---|
+| [Demo Runbook](docs/DEMO_RUNBOOK.md) | Reproducible walkthrough and recording checklist |
+| [Implementation & Validation](docs/IMPLEMENTATION_AND_VALIDATION.md) | Implemented modules, evidence and limitations |
+| [Architecture](docs/architecture.md) | System architecture |
+| [Module Contracts](docs/module-contracts.md) | Responsibilities and interfaces |
+| [Organizer Intent & Judging](docs/organizer-intent-and-judging.md) | Interpreted problem requirements and judging priorities |
+| [Requirements Traceability](docs/requirements-traceability.md) | Requirement-to-implementation/evidence mapping |
+| [Sample Harbor Validation](docs/validation/SAMPLE-TASKS-HARBOR-VALIDATION.md) | Summary of the five sample package reports |
 
-- Only the Python/Click adapter is implemented and demonstrated.
-- Runtime probes support constructor-keyword rejection, exact method/function signature inspection, and one allowlisted Click ProgressBar format-token check. These are narrow API-surface checks, not proof that a feature's wider behaviour is absent. Methods/functions with `**kwargs`, timeouts, wrong-source results, and errors are inconclusive or rejected.
-- Semantic distinctness is model-assisted and requires human review.
-- Regression selection uses static references as relevance evidence, not as proof of test coverage.
-- The five sample packages are individually Harbor-validated; end-to-end autonomous generation is a separate claim and requires a successful retained factory run.
+---
 
-## Key files
+<div align="center">
 
-- `src/specmill/factory_pipeline.py` — pipeline orchestration
-- `src/specmill/cli.py` — CLI entry point
-- `src/specmill/adapters/python.py` — Python repository adapter
-- `src/specmill/capabilities.py` — capability and test-reference analysis
-- `src/specmill/proposal_generation.py` — feature proposal prompt and validation
-- `src/specmill/absence_verification.py` — allowlisted isolated runtime API probes
-- `src/specmill/task_generation.py` — reference patch and feature-test generation
-- `src/specmill/task_packager.py` — Harbor package builder
-- `src/specmill/harbor_validation.py` — Harbor NOP/Oracle qualification
-- `docs/validation/SAMPLE-TASKS-HARBOR-VALIDATION.md` — sample portfolio summary
+### Team Kalibre · Innodata AI Hackathon 2026
 
-**Repository:** https://github.com/devamayookha/specmill
+[⬆ Back to top](#-specmill)
+
+</div>
