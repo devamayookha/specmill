@@ -230,8 +230,9 @@ Sample packages (each passes NOP and Oracle individually):
 | **Config File Source** | JSON configuration-file support in Click contexts with parameter-source precedence | 19 | 9 |
 | **Default Subcommand** | Configurable default-command support for `click.Group` | 12 | 9 |
 | **Response File Expansion** | Configurable response-file expansion for commands, including nested files | 21 | 9 |
+| **Environment Color Controls** | Environment-based `NO_COLOR` and `FORCE_COLOR` handling with explicit-setting precedence | 5 | 10 |
 
-| **Environment Color Controls** | Environment-based `NO_COLOR` and `FORCE_COLOR` handling with explicit-setting precedence | 5 | 10 | Totals across all five are **65 feature-test entries** and **44 regression-test entries**.
+<sub>Totals across all five are **65 feature-test entries** and **44 regression-test entries**.</sub>
 
 <sub>Pallets Click is an independent project. SpecMill is not affiliated with or endorsed by Pallets.</sub>
 
