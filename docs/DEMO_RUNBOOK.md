@@ -77,7 +77,7 @@ The prepared sample package evidence can be shown from `docs/validation/evidence
 Be explicit:
 
 - The implemented adapter is Python/Click.
-- Constructor-keyword probes do not prove broader behavioural novelty.
+- Runtime probes cover only specific constructor, method/function signature or allowlisted formatter-token gaps; they do not prove broader behavioural novelty.
 - Model-assisted distinctness screening requires human review.
 - Static symbol references do not prove regression coverage.
 - Existing sample package validation and an autonomous five-task factory run are separate pieces of evidence.
