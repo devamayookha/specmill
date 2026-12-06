@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specmill.dev/schemas/behavioral_probe.schema.json",
+  "title": "SpecMill Behavioural Probe",
+  "description": "Declarative definition of a supported behavioural verification probe.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "probe_id",
+    "probe_type",
+    "target",
+    "scope",
+    "input"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "probe_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "probe_type": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "module",
+        "symbol"
+      ],
+      "properties": {
+        "module": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "probe_type": {
+            "const": "constructor_keyword"
+          }
+        },
+        "required": [
+          "probe_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scope": {
+            "const": "constructor_api"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "keyword",
+              "kwargs"
+            ],
+            "properties": {
+              "keyword": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "kwargs": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  ]
+}
