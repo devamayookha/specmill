@@ -1,0 +1,12 @@
+[
+  "test_color_environment.py::test_empty_color_variables_use_tty_detection",
+  "test_color_environment.py::test_empty_color_variables_fall_back_to_non_tty",
+  "test_color_environment.py::test_explicit_color_true_overrides_environment",
+  "test_color_environment.py::test_explicit_color_false_overrides_environment",
+  "test_color_environment.py::test_explicit_context_color_true_overrides_environment",
+  "test_color_environment.py::test_explicit_context_color_false_overrides_environment",
+  "test_color_environment.py::test_cli_runner_no_color_over_force_color",
+  "test_echo.py::test_echo",
+  "test_echo.py::test_echo_custom_file",
+  "test_echo.py::test_echo_no_streams"
+]
