@@ -1,0 +1,18 @@
+{
+  "report_schema_version": "1.0",
+  "report_type": "illustrative_example",
+  "execution_performed": false,
+  "probe_id": "PROBE-001",
+  "target_symbol": "probe_pkg.Demo",
+  "repository_commit": null,
+  "tested_scope": "constructor_api",
+  "observed_behaviour": "No target execution was performed; no behavioural observation is available.",
+  "status": "inconclusive",
+  "limitations": [
+    "This is an illustrative report, not an actual verification result.",
+    "No target execution was performed.",
+    "Evidence would apply only to the tested constructor API.",
+    "This does not establish overall behavioural novelty."
+  ],
+  "behavioural_novelty_proven": false
+}

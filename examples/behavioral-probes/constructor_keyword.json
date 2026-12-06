@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "probe_id": "PROBE-001",
+  "probe_type": "constructor_keyword",
+  "target": {
+    "module": "probe_pkg",
+    "symbol": "Demo"
+  },
+  "scope": "constructor_api",
+  "input": {
+    "keyword": "missing",
+    "kwargs": {
+      "missing": true
+    }
+  }
+}

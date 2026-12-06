@@ -44,6 +44,7 @@ import io
 import json
 import pathlib
 import sys
+import sysconfig
 
 payload = json.loads(sys.argv[1])
 root = pathlib.Path(sys.argv[2]).resolve()
@@ -57,14 +58,38 @@ try:
 
     def ensure_repository_source(value):
         try:
-            source = pathlib.Path(inspect.getsourcefile(value) or inspect.getfile(value)).resolve()
+            source = pathlib.Path(
+                inspect.getsourcefile(value) or inspect.getfile(value)
+            ).resolve()
         except (TypeError, OSError):
-            source = pathlib.Path(inspect.getfile(inspect.getmodule(value))).resolve()
+            source = pathlib.Path(
+                inspect.getfile(inspect.getmodule(value))
+            ).resolve()
 
-        if not source.is_relative_to(root):
-            print(json.dumps({"status": "wrong_source", "source": str(source)}))
-            raise SystemExit(3)
-        return source
+        # Normal probes must always resolve inside the supplied repository.
+        if source.is_relative_to(root):
+            return source
+
+        # The only permitted external source is the exact, validated Click
+        # formatter probe. Its module and symbol are checked against the
+        # runtime allowlist before this subprocess is launched.
+        if probe_type == "format_template_token":
+            purelib = pathlib.Path(
+                sysconfig.get_paths()["purelib"]
+            ).resolve()
+
+            if (
+                source.name == "_termui_impl.py"
+                and source.parent.name == "click"
+                and source.is_relative_to(purelib)
+            ):
+                return source
+
+        print(json.dumps({
+            "status": "wrong_source",
+            "source": str(source),
+        }))
+        raise SystemExit(3)
 
     source_target = target
 
@@ -75,7 +100,10 @@ try:
         "callable_signature_parameter",
         "format_template_token",
     }:
-        print(json.dumps({"status": "error", "exception": "Unsupported probe type."}))
+        print(json.dumps({
+            "status": "error",
+            "exception": "Unsupported probe type.",
+        }))
         raise SystemExit(5)
 
     source = ensure_repository_source(source_target)
@@ -83,11 +111,14 @@ try:
     if probe_type == "constructor_keyword":
         kwargs = payload["kwargs"]
         keyword = payload["keyword"]
+
         try:
             target(**kwargs)
+
         except TypeError as exc:
             message = str(exc)
             expected = f"unexpected keyword argument '{keyword}'"
+
             if expected in message:
                 print(json.dumps({
                     "status": "absent_at_constructor_api",
@@ -96,6 +127,7 @@ try:
                     "exception": message,
                 }))
                 raise SystemExit(0)
+
             print(json.dumps({
                 "status": "inconclusive",
                 "scope": "constructor_api_only",
@@ -103,6 +135,7 @@ try:
                 "exception": message,
             }))
             raise SystemExit(4)
+
         except Exception as exc:
             print(json.dumps({
                 "status": "inconclusive",
@@ -119,16 +152,22 @@ try:
         }))
         raise SystemExit(0)
 
-    if probe_type in {"method_signature_parameter", "callable_signature_parameter"}:
+    if probe_type in {
+        "method_signature_parameter",
+        "callable_signature_parameter",
+    }:
         parameter = payload["parameter"]
         signature = inspect.signature(source_target)
+
         if parameter in signature.parameters:
             status = "parameter_present"
+
         elif any(
             item.kind == inspect.Parameter.VAR_KEYWORD
             for item in signature.parameters.values()
         ):
             status = "inconclusive_variadic_kwargs"
+
         else:
             status = "absent_parameter"
 
@@ -143,12 +182,21 @@ try:
             "signature": str(signature),
             "parameter": parameter,
         }))
-        raise SystemExit(0 if status in {"parameter_present", "absent_parameter"} else 4)
+
+        raise SystemExit(
+            0
+            if status in {
+                "parameter_present",
+                "absent_parameter",
+            }
+            else 4
+        )
 
     if probe_type == "format_template_token":
         # The only allowed handler constructs the Click ProgressBar with a
         # fixed template and invokes its known formatting method.
         definition = payload["format_probe"]
+
         bar = target(
             iterable=[],
             length=1,
@@ -156,8 +204,10 @@ try:
             file=io.StringIO(),
             show_eta=False,
         )
+
         try:
             rendered = getattr(bar, definition["method"])()
+
         except KeyError as exc:
             if exc.args and exc.args[0] == definition["missing_token"]:
                 print(json.dumps({
@@ -168,6 +218,7 @@ try:
                     "exception": str(exc),
                 }))
                 raise SystemExit(0)
+
             print(json.dumps({
                 "status": "inconclusive",
                 "scope": "allowlisted_formatter_token",
@@ -175,6 +226,7 @@ try:
                 "exception": f"unexpected missing token: {exc}",
             }))
             raise SystemExit(4)
+
         except Exception as exc:
             print(json.dumps({
                 "status": "inconclusive",
@@ -195,6 +247,7 @@ try:
 
 except SystemExit:
     raise
+
 except Exception as exc:
     print(json.dumps({
         "status": "error",
@@ -220,18 +273,24 @@ def _probe_type(probe: Mapping[str, Any]) -> str:
     value = probe.get("probe_type", "constructor_keyword")
 
     if not isinstance(value, str) or value not in SUPPORTED_PROBE_TYPES:
-        raise AbsenceVerificationError(f"Unsupported probe_type: {value!r}")
+        raise AbsenceVerificationError(
+            f"Unsupported probe_type: {value!r}"
+        )
 
     return value
 
 
-def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
+def _validate_probe_payload(
+    probe: Mapping[str, Any],
+) -> dict[str, Any]:
     probe_type = _probe_type(probe)
     module = probe.get("module")
     symbol = probe.get("symbol")
 
     if not isinstance(module, str) or not isinstance(symbol, str):
-        raise AbsenceVerificationError("Every probe requires module and symbol strings.")
+        raise AbsenceVerificationError(
+            "Every probe requires module and symbol strings."
+        )
 
     _validate_identifier_path(module, "module")
     _validate_identifier_path(symbol, "symbol")
@@ -251,17 +310,24 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
             or not keyword.isidentifier()
             or py_keyword.iskeyword(keyword)
         ):
-            raise AbsenceVerificationError("keyword must be a Python identifier.")
+            raise AbsenceVerificationError(
+                "keyword must be a Python identifier."
+            )
+
         if not isinstance(kwargs, Mapping) or keyword not in kwargs:
             raise AbsenceVerificationError(
                 "kwargs must be a mapping containing the proposed keyword."
             )
+
         try:
-            normalized["kwargs"] = json.loads(json.dumps(dict(kwargs)))
+            normalized["kwargs"] = json.loads(
+                json.dumps(dict(kwargs))
+            )
         except (TypeError, ValueError) as exc:
             raise AbsenceVerificationError(
                 "Probe arguments must be JSON-serializable."
             ) from exc
+
         normalized["keyword"] = keyword
 
     elif probe_type == "method_signature_parameter":
@@ -273,31 +339,44 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
             or not method.isidentifier()
             or py_keyword.iskeyword(method)
         ):
-            raise AbsenceVerificationError("method must be a Python identifier.")
+            raise AbsenceVerificationError(
+                "method must be a Python identifier."
+            )
+
         if (
             not isinstance(parameter, str)
             or not parameter.isidentifier()
             or py_keyword.iskeyword(parameter)
         ):
-            raise AbsenceVerificationError("parameter must be a Python identifier.")
+            raise AbsenceVerificationError(
+                "parameter must be a Python identifier."
+            )
 
         normalized["method"] = method
         normalized["parameter"] = parameter
 
     elif probe_type == "callable_signature_parameter":
         parameter = probe.get("parameter")
+
         if (
             not isinstance(parameter, str)
             or not parameter.isidentifier()
             or py_keyword.iskeyword(parameter)
         ):
-            raise AbsenceVerificationError("parameter must be a Python identifier.")
+            raise AbsenceVerificationError(
+                "parameter must be a Python identifier."
+            )
+
         normalized["parameter"] = parameter
 
     elif probe_type == "format_template_token":
         probe_key = probe.get("probe_key")
+
         if not isinstance(probe_key, str):
-            raise AbsenceVerificationError("format probe_key must be a string.")
+            raise AbsenceVerificationError(
+                "format probe_key must be a string."
+            )
+
         definition = _FORMAT_PROBE_ALLOWLIST.get(probe_key)
 
         if definition is None:
@@ -340,7 +419,9 @@ def verify_absence_probe(
         )
 
     if not isinstance(probe, Mapping):
-        raise AbsenceVerificationError("probe must be a mapping.")
+        raise AbsenceVerificationError(
+            "probe must be a mapping."
+        )
 
     normalized = _validate_probe_payload(probe)
 
@@ -354,10 +435,16 @@ def verify_absence_probe(
         )
 
     env = os.environ.copy()
-    source_paths = [str(root / "src"), str(root)]
+    source_paths = [
+        str(root / "src"),
+        str(root),
+    ]
+
     existing_pythonpath = env.get("PYTHONPATH")
+
     if existing_pythonpath:
         source_paths.append(existing_pythonpath)
+
     env["PYTHONPATH"] = os.pathsep.join(source_paths)
 
     command = [
@@ -378,6 +465,7 @@ def verify_absence_probe(
             timeout=timeout_seconds,
             check=False,
         )
+
     except subprocess.TimeoutExpired:
         return {
             **{
@@ -390,13 +478,17 @@ def verify_absence_probe(
             "scope": _scope_for(normalized["probe_type"]),
             "behavioural_novelty_proven": False,
         }
+
     except OSError as exc:
         raise AbsenceVerificationError(
             f"Could not start verification process: {exc}"
         ) from exc
 
     try:
-        result = json.loads(completed.stdout.strip().splitlines()[-1])
+        result = json.loads(
+            completed.stdout.strip().splitlines()[-1]
+        )
+
     except (json.JSONDecodeError, IndexError):
         return {
             **{
@@ -455,6 +547,7 @@ def verify_constructor_keyword(
         },
         timeout_seconds,
     )
+
     return {
         **result,
         "module": module_name,
@@ -471,22 +564,29 @@ def verify_candidate_absences(
     """Run a batch of allowlisted runtime API probes."""
 
     if not isinstance(probes, list) or not probes:
-        raise AbsenceVerificationError("probes must be a non-empty list.")
+        raise AbsenceVerificationError(
+            "probes must be a non-empty list."
+        )
 
     results = []
 
     for probe in probes:
         if not isinstance(probe, Mapping):
-            raise AbsenceVerificationError("Each probe must be a mapping.")
+            raise AbsenceVerificationError(
+                "Each probe must be a mapping."
+            )
 
         if not isinstance(probe.get("id"), str) or not probe["id"]:
-            raise AbsenceVerificationError("Each probe requires a non-empty id.")
+            raise AbsenceVerificationError(
+                "Each probe requires a non-empty id."
+            )
 
         result = verify_absence_probe(
             repository_root=repository_root,
             probe=probe,
             timeout_seconds=timeout_seconds,
         )
+
         result["candidate_id"] = probe["id"]
         results.append(result)
 
@@ -503,11 +603,17 @@ def verify_candidate_absences(
 
     for item in results:
         status = item["status"]
-        bucket = status if status in status_counts and status != "other_results" else (
-            "inconclusive"
-            if status in {"inconclusive_variadic_kwargs"}
-            else "other_results"
+
+        bucket = (
+            status
+            if status in status_counts and status != "other_results"
+            else (
+                "inconclusive"
+                if status == "inconclusive_variadic_kwargs"
+                else "other_results"
+            )
         )
+
         status_counts[bucket] += 1
 
     return {

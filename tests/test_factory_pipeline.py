@@ -213,9 +213,10 @@ def test_factory_runs_candidate_through_package_qualification(
         return report
 
     monkeypatch.setattr(
-        factory, "verify_candidate_absences", fake_absence_verification
-    )
-
+    factory,
+    "verify_candidate_probe_definitions",
+    fake_absence_verification,
+)
     monkeypatch.setattr(factory, "verify_repository",
                         lambda **kwargs: verification)
     monkeypatch.setattr(factory, "run_baseline",
