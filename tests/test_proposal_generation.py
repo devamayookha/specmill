@@ -44,6 +44,13 @@ def discovery_context():
             "click.core.Group",
             "click._termui_impl.ProgressBar",
         ],
+        "method_reference_index": [
+            "click.core.Group.add_command",
+        ],
+        "function_reference_index": [
+            "click.termui.prompt",
+            "click.termui.confirm",
+        ],
         "tests": {"items": []},
         "evidence_summary": {"coverage_claim": False},
     }
@@ -410,6 +417,8 @@ def test_prompt_contains_complete_symbol_reference_index(
     assert "absence_probes" in prompt
     assert "method_signature_parameter" in prompt
     assert "callable_signature_parameter" in prompt
+    assert "method_reference_index" in prompt
+    assert "function_reference_index" in prompt
     assert "click_progress_bar_rate" in prompt
     assert "click.types" in prompt
 
@@ -549,6 +558,47 @@ def test_callable_probe_rejects_unrelated_function(discovery_context):
             candidate_count=1,
         )
 
+
+
+def test_callable_probe_rejects_symbol_not_indexed_as_function(discovery_context):
+    discovery_context["function_reference_index"].remove("click.termui.prompt")
+    candidate = make_candidate(symbol="click.termui.prompt")
+    candidate["absence_probes"] = [{
+        "probe_type": "callable_signature_parameter",
+        "module": "click.termui",
+        "symbol": "prompt",
+        "parameter": "max_attempts",
+    }]
+
+    with pytest.raises(FeatureProposalError, match="indexed function"):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            candidate_count=1,
+        )
+
+
+def test_method_probe_rejects_symbol_not_indexed_as_method(discovery_context):
+    discovery_context["method_reference_index"].clear()
+    candidate = make_candidate(symbol="click.core.Group")
+    candidate["related_symbols"] = [
+        "click.core.Group",
+        "click.core.Group.add_command",
+    ]
+    candidate["absence_probes"] = [{
+        "probe_type": "method_signature_parameter",
+        "module": "click.core",
+        "symbol": "Group",
+        "method": "add_command",
+        "parameter": "aliases",
+    }]
+
+    with pytest.raises(FeatureProposalError, match="indexed class method"):
+        parse_feature_proposals(
+            response_for(candidate),
+            discovery_context,
+            candidate_count=1,
+        )
 
 def test_unknown_probe_type_is_rejected(discovery_context):
     candidate = make_candidate()
