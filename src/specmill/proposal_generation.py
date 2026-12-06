@@ -556,8 +556,10 @@ def _validate_absence_probes(
             if (
                 not isinstance(method, str)
                 or not method.isidentifier()
+                or keyword.iskeyword(method)
                 or not isinstance(parameter, str)
                 or not parameter.isidentifier()
+                or keyword.iskeyword(parameter)
             ):
                 raise FeatureProposalError(
                     f"Proposal {candidate_index}, probe {probe_index} "
@@ -581,7 +583,11 @@ def _validate_absence_probes(
         elif probe_type == "callable_signature_parameter":
             parameter = probe.get("parameter")
 
-            if not isinstance(parameter, str) or not parameter.isidentifier():
+            if (
+                not isinstance(parameter, str)
+                or not parameter.isidentifier()
+                or keyword.iskeyword(parameter)
+            ):
                 raise FeatureProposalError(
                     f"Proposal {candidate_index}, probe {probe_index} "
                     "requires a valid parameter identifier."
@@ -594,7 +600,7 @@ def _validate_absence_probes(
             ):
                 raise FeatureProposalError(
                     f"Proposal {candidate_index}, probe {probe_index} "
-                    "must target a repository callable listed in related_symbols."
+                    "must target an indexed repository function listed in related_symbols."
                 )
 
             normalized["parameter"] = parameter
