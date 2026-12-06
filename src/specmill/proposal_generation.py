@@ -89,6 +89,59 @@ def _symbol_references(
     }
 
 
+
+def _class_references(
+    symbols: list[Any],
+    symbol_references: set[str],
+    class_index: Any,
+) -> set[str]:
+    """Validate the complete class index against known repository symbols."""
+
+    if class_index is None:
+        class_index = [
+            item.get("qualified_name")
+            for item in symbols
+            if isinstance(item, Mapping) and item.get("kind") == "class"
+        ]
+
+    if (
+        not isinstance(class_index, list)
+        or not all(isinstance(value, str) and value for value in class_index)
+    ):
+        raise FeatureProposalError("Invalid class reference index.")
+
+    classes = set(class_index)
+
+    if not classes.issubset(symbol_references):
+        raise FeatureProposalError(
+            "Class reference index contains symbols absent from the full symbol index."
+        )
+
+    compact_kinds = {
+        item.get("qualified_name"): item.get("kind")
+        for item in symbols
+        if (
+            isinstance(item, Mapping)
+            and isinstance(item.get("qualified_name"), str)
+        )
+    }
+    non_class_entries = {
+        qualified_name
+        for qualified_name in classes
+        if (
+            qualified_name in compact_kinds
+            and compact_kinds[qualified_name] != "class"
+        )
+    }
+
+    if non_class_entries:
+        raise FeatureProposalError(
+            "Class reference index identifies non-class symbols: "
+            + ", ".join(sorted(non_class_entries))
+        )
+
+    return classes
+
 def build_proposal_prompt(
     discovery_context: Mapping[str, Any],
     candidate_count: int = 10,
@@ -128,19 +181,13 @@ def build_proposal_prompt(
         if isinstance(value, str) and value
     })
 
-    if class_index is None:
-        class_index = [
-            item.get("qualified_name")
-            for item in symbols
-            if isinstance(item, Mapping) and item.get("kind") == "class"
-        ]
-
-    if not isinstance(class_index, list) or not all(
-        isinstance(value, str) and value for value in class_index
-    ):
-        raise FeatureProposalError("Invalid class reference index.")
-
-    class_references = sorted(set(class_index))
+    class_references = sorted(
+        _class_references(
+            symbols=symbols,
+            symbol_references=set(symbol_references),
+            class_index=class_index,
+        )
+    )
 
     tests = discovery_context.get("tests", {})
     test_items = tests.get("items", []) if isinstance(tests, Mapping) else []
@@ -468,25 +515,11 @@ def parse_feature_proposals(
 
     class_index = discovery_context.get("class_reference_index")
 
-    if class_index is None:
-        # Backward compatibility for saved discovery contexts created earlier.
-        valid_classes = {
-            item["qualified_name"]
-            for item in symbols
-            if (
-                isinstance(item, Mapping)
-                and item.get("kind") == "class"
-                and isinstance(item.get("qualified_name"), str)
-                and item.get("qualified_name")
-            )
-        }
-    else:
-        if (
-            not isinstance(class_index, list)
-            or not all(isinstance(value, str) and value for value in class_index)
-        ):
-            raise FeatureProposalError("Invalid class reference index.")
-        valid_classes = set(class_index)
+    valid_classes = _class_references(
+        symbols=symbols,
+        symbol_references=valid_symbols,
+        class_index=class_index,
+    )
 
     valid_modules_and_paths = valid_modules | module_paths
 
