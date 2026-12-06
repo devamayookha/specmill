@@ -231,7 +231,7 @@ Sample packages (each passes NOP and Oracle individually):
 | **Default Subcommand** | Configurable default-command support for `click.Group` | 12 | 9 |
 | **Response File Expansion** | Configurable response-file expansion for commands, including nested files | 21 | 9 |
 
-> Add the fifth package's row here with its name, feature-test count and regression-test count. Totals across all five are **65 feature-test entries** and **44 regression-test entries**.
+| **Environment Color Controls** | Environment-based `NO_COLOR` and `FORCE_COLOR` handling with explicit-setting precedence | 5 | 10 | Totals across all five are **65 feature-test entries** and **44 regression-test entries**.
 
 <sub>Pallets Click is an independent project. SpecMill is not affiliated with or endorsed by Pallets.</sub>
 
