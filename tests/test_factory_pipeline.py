@@ -377,6 +377,7 @@ def test_factory_runs_candidate_through_package_qualification(
 def make_absence_probe(probe_id="AUTO-001-P001"):
     return {
         "id": probe_id,
+        "probe_type": "constructor_keyword",
         "module": "demo.core",
         "symbol": "Widget",
         "keyword": "new_option",
@@ -388,6 +389,7 @@ def make_absence_result(probe=None):
     probe = probe or make_absence_probe()
     return {
         "candidate_id": probe["id"],
+        "probe_type": probe.get("probe_type", "constructor_keyword"),
         "status": "absent_at_constructor_api",
         "module": probe["module"],
         "symbol": probe["symbol"],
@@ -398,21 +400,79 @@ def make_absence_result(probe=None):
     }
 
 
+def make_typed_absence_result(probe):
+    probe_type = probe["probe_type"]
+    result = {
+        "candidate_id": probe["id"],
+        "probe_type": probe_type,
+        "module": probe["module"],
+        "symbol": probe["symbol"],
+        "return_code": 0,
+        "behavioural_novelty_proven": False,
+    }
+    if probe_type == "method_signature_parameter":
+        result.update({
+            "method": probe["method"],
+            "parameter": probe["parameter"],
+            "status": "absent_parameter",
+            "scope": "method_signature_only",
+        })
+    elif probe_type == "callable_signature_parameter":
+        result.update({
+            "parameter": probe["parameter"],
+            "status": "absent_parameter",
+            "scope": "callable_signature_only",
+        })
+    elif probe_type == "format_template_token":
+        result.update({
+            "probe_key": probe["probe_key"],
+            "method": probe["method"],
+            "template": probe["template"],
+            "status": "absent_template_token",
+            "scope": "allowlisted_formatter_token",
+        })
+    else:
+        result.update({
+            "keyword": probe["keyword"],
+            "status": "absent_at_constructor_api",
+            "scope": "constructor_api_only",
+        })
+    return result
+
+
 def make_absence_report(probes=None, results=None):
     probes = probes or [make_absence_probe()]
-    results = results if results is not None else [make_absence_result(probe) for probe in probes]
+    results = (
+        results
+        if results is not None
+        else [make_absence_result(probe) for probe in probes]
+    )
     statuses = [item.get("status") for item in results]
     return {
-        "schema_version": "1.0",
-        "verification_method": "isolated_runtime_constructor_probe",
+        "schema_version": "1.1",
+        "verification_method": "allowlisted_isolated_runtime_probes",
         "summary": {
             "total_probes": len(results),
             "absent_at_constructor_api": statuses.count("absent_at_constructor_api"),
             "keyword_accepted": statuses.count("keyword_accepted"),
-            "inconclusive": statuses.count("inconclusive"),
+            "absent_parameter": statuses.count("absent_parameter"),
+            "parameter_present": statuses.count("parameter_present"),
+            "absent_template_token": statuses.count("absent_template_token"),
+            "template_token_present": statuses.count("template_token_present"),
+            "inconclusive": sum(
+                status in {"inconclusive", "inconclusive_variadic_kwargs"}
+                for status in statuses
+            ),
             "other_results": sum(
                 status not in {
-                    "absent_at_constructor_api", "keyword_accepted", "inconclusive"
+                    "absent_at_constructor_api",
+                    "keyword_accepted",
+                    "absent_parameter",
+                    "parameter_present",
+                    "absent_template_token",
+                    "template_token_present",
+                    "inconclusive",
+                    "inconclusive_variadic_kwargs",
                 }
                 for status in statuses
             ),
@@ -429,9 +489,53 @@ def test_absence_report_accepts_complete_matching_absence_evidence():
     assert factory._absence_report_passes(report, probes) is True
 
 
+def test_absence_report_accepts_method_callable_and_formatter_absence():
+    probes = [
+        {
+            "id": "MIXED-P001",
+            "probe_type": "method_signature_parameter",
+            "module": "click.core",
+            "symbol": "Group",
+            "method": "add_command",
+            "parameter": "aliases",
+        },
+        {
+            "id": "MIXED-P002",
+            "probe_type": "callable_signature_parameter",
+            "module": "click.termui",
+            "symbol": "prompt",
+            "parameter": "max_attempts",
+        },
+        {
+            "id": "MIXED-P003",
+            "probe_type": "format_template_token",
+            "probe_key": "click_progress_bar_rate",
+            "module": "click._termui_impl",
+            "symbol": "ProgressBar",
+            "method": "format_progress_line",
+            "template": "%(label)s %(rate)s",
+        },
+    ]
+    report = make_absence_report(
+        probes,
+        [make_typed_absence_result(probe) for probe in probes],
+    )
+
+    assert factory._absence_report_passes(report, probes) is True
+
+
 @pytest.mark.parametrize(
     "probe_status",
-    ["keyword_accepted", "inconclusive", "timeout", "error", "wrong_source"],
+    [
+        "keyword_accepted",
+        "parameter_present",
+        "template_token_present",
+        "inconclusive",
+        "inconclusive_variadic_kwargs",
+        "timeout",
+        "error",
+        "wrong_source",
+    ],
 )
 def test_absence_report_rejects_non_absent_probe_status(probe_status):
     probe = make_absence_probe()
@@ -451,7 +555,10 @@ def test_absence_report_rejects_missing_probe_result():
 
 def test_absence_report_rejects_duplicate_probe_result_ids():
     probe = make_absence_probe()
-    report = make_absence_report([probe], [make_absence_result(probe), make_absence_result(probe)])
+    report = make_absence_report(
+        [probe],
+        [make_absence_result(probe), make_absence_result(probe)],
+    )
 
     assert factory._absence_report_passes(report, [probe]) is False
 
@@ -474,6 +581,24 @@ def test_absence_report_rejects_mismatched_or_untrusted_result_fields(field, val
     report = make_absence_report([probe], [result])
 
     assert factory._absence_report_passes(report, [probe]) is False
+
+
+def test_absence_report_rejects_mismatched_method_result():
+    probe = {
+        "id": "METHOD-P001",
+        "probe_type": "method_signature_parameter",
+        "module": "click.core",
+        "symbol": "Group",
+        "method": "add_command",
+        "parameter": "aliases",
+    }
+    result = make_typed_absence_result(probe)
+    result["method"] = "some_other_method"
+
+    assert factory._absence_report_passes(
+        make_absence_report([probe], [result]),
+        [probe],
+    ) is False
 
 
 def test_absence_report_rejects_unknown_or_duplicate_probe_ids():
@@ -499,3 +624,4 @@ def test_absence_report_rejects_claim_of_behavioural_novelty():
     report["behavioural_novelty_claim"] = True
 
     assert factory._absence_report_passes(report, [probe]) is False
+
