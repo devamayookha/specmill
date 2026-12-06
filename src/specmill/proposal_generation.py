@@ -377,7 +377,10 @@ def _validate_absence_probes(
             )
 
         probe_type = probe.get("probe_type", "constructor_keyword")
-        if probe_type not in SUPPORTED_PROBE_TYPES:
+        if (
+            not isinstance(probe_type, str)
+            or probe_type not in SUPPORTED_PROBE_TYPES
+        ):
             raise FeatureProposalError(
                 f"Proposal {candidate_index}, probe {probe_index} "
                 f"uses unsupported probe_type: {probe_type!r}."
@@ -514,6 +517,11 @@ def _validate_absence_probes(
 
         else:  # format_template_token
             probe_key = probe.get("probe_key")
+            if not isinstance(probe_key, str):
+                raise FeatureProposalError(
+                    f"Proposal {candidate_index}, probe {probe_index} "
+                    "requires a string format probe_key."
+                )
             definition = _FORMAT_PROBE_ALLOWLIST.get(probe_key)
 
             if definition is None:

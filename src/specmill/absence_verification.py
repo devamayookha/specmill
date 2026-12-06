@@ -151,7 +151,7 @@ try:
         definition = payload["format_probe"]
         bar = target(
             iterable=[],
-            length=0,
+            length=1,
             bar_template=definition["template"],
             file=io.StringIO(),
             show_eta=False,
