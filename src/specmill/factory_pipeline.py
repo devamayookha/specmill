@@ -9,7 +9,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
-from specmill.absence_verification import verify_candidate_absences
+from specmill.behavioral_probe import verify_candidate_probe_definitions
 from specmill.adapters.python import PythonRepositoryAdapter
 from specmill.baseline import run_baseline
 from specmill.capabilities import build_capability_inventory
@@ -983,11 +983,11 @@ def run_factory_pipeline(
                     "Candidate has no valid absence_probes list."
                 )
 
-            report = verify_candidate_absences(
-                repository_root=verification.root,
-                probes=probes,
-                timeout_seconds=min(float(timeout_seconds), 30.0),
-            )
+            report = verify_candidate_probe_definitions(
+    repository_root=verification.root,
+    probes=probes,
+    timeout_seconds=min(float(timeout_seconds), 30.0),
+)
             _write_json(stage_path, report)
             absence_reports[candidate_id] = report
 
