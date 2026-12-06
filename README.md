@@ -327,7 +327,7 @@ For the full generation and qualification workflow, follow the [**Demo Runbook**
 |---|---|
 | Kanisha M | [@kanisha0729](https://github.com/kanisha0729) |
 | B R Devamayookha | [@devamayookha](https://github.com/devamayookha) |
-| Harshan S | — |
+| Harshan S | [@HARSHAN-S1802](https://github.com/HARSHAN-S1802) |
 
 ---
 
