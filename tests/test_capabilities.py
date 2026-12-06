@@ -23,6 +23,7 @@ def create_capability_repository(tmp_path):
     (package / "__init__.py").write_text(
         """
 from .core import Calculator as Calculator
+from .core import Calculator as PublicCalculator
 from .core import calculate as calculate
 """,
         encoding="utf-8",
@@ -189,3 +190,47 @@ def test_rejects_invalid_analysis_input():
         match="RepositoryAnalysis object",
     ):
         build_capability_inventory({"invalid": True})
+
+
+def test_resolves_module_level_public_api_reexports(tmp_path):
+    repo = create_capability_repository(tmp_path)
+    package_init = repo / "src" / "demo" / "__init__.py"
+    package_init.write_text(
+        """
+from .core import Calculator as Calculator
+from .core import Calculator as PublicCalculator
+from .core import calculate as calculate
+""",
+        encoding="utf-8",
+    )
+
+    test_file = repo / "tests" / "test_public_api.py"
+    test_file.write_text(
+        """
+import demo as public_api
+from demo import PublicCalculator as RenamedCalculator
+
+
+def test_public_api_aliases():
+    calculator = public_api.PublicCalculator()
+    renamed_calculator = RenamedCalculator()
+    assert calculator.add(1, 2) == 3
+    assert renamed_calculator.add(2, 3) == 5
+    assert public_api.calculate(3, 4) == 7
+""",
+        encoding="utf-8",
+    )
+
+    inventory = analyse_repository(repo)
+    test = next(
+        item for item in inventory.tests
+        if item["test_name"] == "test_public_api_aliases"
+    )
+    referenced = {
+        item["qualified_name"]
+        for item in test["referenced_symbols"]
+    }
+
+    assert "demo.core.Calculator" in referenced
+    assert "demo.core.Calculator.add" in referenced
+    assert "demo.core.calculate" in referenced
