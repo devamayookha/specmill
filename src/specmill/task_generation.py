@@ -1,4 +1,4 @@
-﻿"""Reference implementation and feature-test generation contracts."""
+"""Reference implementation and feature-test generation contracts."""
 
 from __future__ import annotations
 
@@ -170,6 +170,15 @@ TEST REQUIREMENTS:
 - Avoid tests that merely inspect source text or implementation internals.
 - Every node ID must refer to a test function actually defined in its file.
 - Use only the supplied repository source context.
+
+SOURCE CONTEXT FORMAT:
+
+- A context value may be a complete source file or a set of targeted source excerpts.
+- In excerpted files, lines labelled ORIGINAL SOURCE LINES are exact lines from the pinned repository baseline.
+- Excerpt labels and API-outline sections are metadata, not source code. Never copy them into the patch.
+- Use the original repository-relative file paths in unified-diff headers.
+- Use the source excerpts to understand the implementation and preserve exact surrounding lines in patch hunks.
+- Do not assume omitted parts of a large module are available or invent their contents.
 
 CANDIDATE AND SOURCE EVIDENCE:
 

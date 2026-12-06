@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 
@@ -271,46 +272,304 @@ def _resolve_source_path(
     return relative
 
 
+def _source_node_span(node: ast.AST) -> tuple[int, int]:
+    """Return the original source line span, including decorators."""
+    starts = [getattr(node, "lineno", 1)]
+    starts.extend(
+        getattr(item, "lineno", starts[0])
+        for item in getattr(node, "decorator_list", [])
+    )
+    return min(starts), getattr(node, "end_lineno", starts[0])
+
+
+def _merge_source_spans(
+    spans: list[tuple[int, int, str]],
+) -> list[tuple[int, int, list[str]]]:
+    """Merge overlapping source spans so class/method text is never duplicated."""
+    if not spans:
+        return []
+
+    ordered = sorted(spans, key=lambda item: (item[0], item[1]))
+    merged: list[tuple[int, int, list[str]]] = []
+
+    for first, last, label in ordered:
+        if merged and first <= merged[-1][1] + 1:
+            old_first, old_last, labels = merged[-1]
+            merged[-1] = (old_first, max(old_last, last), [*labels, label])
+        else:
+            merged.append((first, last, [label]))
+
+    return merged
+
+
+def _build_large_module_excerpt(
+    relative: str,
+    content: str,
+    module_info: Mapping[str, Any],
+    analysis: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+) -> str:
+    """Build exact, line-addressable excerpts for a source module over the context limit."""
+    try:
+        tree = ast.parse(content, filename=relative)
+    except SyntaxError as exc:
+        raise FactoryPipelineError(
+            f"Cannot safely extract source context from {relative}: {exc}"
+        ) from exc
+
+    lines = content.splitlines()
+    package_name = analysis.get("package_name")
+    module_name = module_info.get("module")
+    if not isinstance(package_name, str) or not isinstance(module_name, str):
+        raise FactoryPipelineError(
+            f"Repository analysis lacks package/module identity for {relative}."
+        )
+
+    if module_name == package_name or module_name.startswith(f"{package_name}."):
+        qualified_module = module_name
+    else:
+        qualified_module = (
+            f"{package_name}.{module_name}" if module_name else package_name
+        )
+    related = candidate.get("related_symbols", [])
+    if not isinstance(related, list):
+        raise FactoryPipelineError("Candidate related_symbols must be a list.")
+
+    class_nodes = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+    }
+    function_nodes = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+    selected_classes: dict[str, ast.ClassDef] = {}
+    selected_methods: dict[str, set[str]] = {}
+    selected_functions: dict[str, ast.AST] = {}
+
+    def add_qualified_symbol(value: str) -> None:
+        prefix = qualified_module + "."
+        if not value.startswith(prefix):
+            return
+        tail = value[len(prefix):]
+        parts = tail.split(".")
+
+        if len(parts) == 1:
+            name = parts[0]
+            if name in class_nodes:
+                selected_classes[name] = class_nodes[name]
+            elif name in function_nodes:
+                selected_functions[name] = function_nodes[name]
+        elif len(parts) == 2 and parts[0] in class_nodes:
+            class_name, method_name = parts
+            selected_classes[class_name] = class_nodes[class_name]
+            selected_methods.setdefault(class_name, set()).add(method_name)
+
+    for value in related:
+        if isinstance(value, str):
+            add_qualified_symbol(value)
+
+    # A constructor absence probe means the proposed new keyword belongs on
+    # this class's __init__, even when the model omitted __init__ from related_symbols.
+    probes = candidate.get("absence_probes", [])
+    if isinstance(probes, list):
+        for probe in probes:
+            if not isinstance(probe, Mapping):
+                continue
+            if probe.get("module") != qualified_module:
+                continue
+            symbol = probe.get("symbol")
+            if isinstance(symbol, str) and symbol in class_nodes:
+                selected_classes[symbol] = class_nodes[symbol]
+                selected_methods.setdefault(symbol, set()).add("__init__")
+
+    if not selected_classes and not selected_functions:
+        raise FactoryPipelineError(
+            f"No candidate-related source symbols could be resolved in {relative}."
+        )
+
+    spans: list[tuple[int, int, str]] = []
+    outline_parts: list[str] = []
+
+    # Imports are included as exact source because new parameters/helpers often
+    # need to follow the module's existing import conventions.
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            first, last = _source_node_span(node)
+            spans.append((first, last, "module imports"))
+
+    # Small classes are included in full. Large classes contribute their exact
+    # declaration, requested methods and probed constructor, plus a separate
+    # non-patchable method-signature outline.
+    full_class_character_limit = 18000
+
+    for class_name, class_node in selected_classes.items():
+        class_first, class_last = _source_node_span(class_node)
+        class_text = "\n".join(lines[class_first - 1:class_last])
+        class_method_nodes = {
+            node.name: node
+            for node in class_node.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+
+        if len(class_text) <= full_class_character_limit:
+            spans.append((class_first, class_last, f"class {class_name}"))
+            continue
+
+        # Preserve the original class declaration/decorators, not the entire
+        # oversized class body.
+        first_body_line = min(
+            (getattr(item, "lineno", class_first + 1) for item in class_node.body),
+            default=class_first + 1,
+        )
+        header_last = max(class_first, first_body_line - 1)
+        spans.append((class_first, header_last, f"class declaration {class_name}"))
+
+        requested_methods = selected_methods.get(class_name, set())
+        for method_name in sorted(requested_methods):
+            method_node = class_method_nodes.get(method_name)
+            if method_node is None:
+                if method_name == "__init__":
+                    # A constructor probe may target a class that inherits its
+                    # constructor. Do not reject it before generation can add one.
+                    outline_parts.append(
+                        f"# {qualified_module}.{class_name} has no explicit "
+                        "__init__ in this source class; its constructor is inherited."
+                    )
+                    continue
+                raise FactoryPipelineError(
+                    f"Related method {qualified_module}.{class_name}.{method_name} "
+                    f"was not found in {relative}."
+                )
+            first, last = _source_node_span(method_node)
+            spans.append((first, last, f"{class_name}.{method_name}"))
+
+        # Include a compact navigation outline for the remaining methods. It is
+        # explicitly marked as metadata, not source text for copying into a patch.
+        outline_parts.append(
+            f"# API outline only for {qualified_module}.{class_name}; "
+            "not patchable source."
+        )
+        for method_name, method_node in sorted(class_method_nodes.items()):
+            first, _ = _source_node_span(method_node)
+            body_first = min(
+                (getattr(item, "lineno", first + 1) for item in method_node.body),
+                default=first + 1,
+            )
+            signature_last = max(first, body_first - 1)
+            signature = "\n".join(lines[first - 1:signature_last])
+            outline_parts.append(signature)
+            outline_parts.append("    ...  # outline placeholder; not original source")
+
+    for function_name, function_node in selected_functions.items():
+        first, last = _source_node_span(function_node)
+        spans.append((first, last, f"function {function_name}"))
+
+    excerpts = []
+    for first, last, labels in _merge_source_spans(spans):
+        excerpt = "\n".join(lines[first - 1:last])
+        excerpts.append(
+            f"# [ORIGINAL SOURCE LINES {first}-{last}; label is metadata only]\n"
+            f"{excerpt}"
+        )
+
+    sections = [
+        f"# Targeted source context for {relative}",
+        "# Excerpt labels are metadata; only the source lines beneath them are original.",
+        *excerpts,
+    ]
+    if outline_parts:
+        sections.extend([
+            "\n# BEGIN API OUTLINE (metadata only; not source text for patches)",
+            *outline_parts,
+            "# END API OUTLINE",
+        ])
+
+    result = "\n\n".join(sections)
+    if not result.strip():
+        raise FactoryPipelineError(f"No usable source excerpts were extracted from {relative}.")
+    return result
+
+
 def _build_source_context(
     repository: Path,
     analysis: Mapping[str, Any],
     candidate: Mapping[str, Any],
 ) -> tuple[dict[str, str], list[str]]:
+    """Build bounded full-file or symbol-targeted source context for one candidate."""
     references = candidate.get("affected_modules")
 
     if not isinstance(references, list) or not references:
         raise FactoryPipelineError("Candidate has no affected modules.")
 
     paths = []
-
     for reference in references:
         if not isinstance(reference, str):
             raise FactoryPipelineError("Affected module references must be strings.")
-
         path = _resolve_source_path(repository, analysis, reference)
-
         if path not in paths:
             paths.append(path)
 
-    context = {}
+    package_root = Path(analysis["package_root"]).resolve()
+    try:
+        source_anchor = package_root.parent.relative_to(repository).as_posix()
+    except ValueError as exc:
+        raise FactoryPipelineError(
+            "Analysed package is outside the verified repository."
+        ) from exc
+
+    modules_by_path = {}
+    for item in analysis.get("modules", []):
+        if not isinstance(item, Mapping) or not isinstance(item.get("path"), str):
+            continue
+        resolved_relative = (
+            PurePosixPath(source_anchor) / PurePosixPath(item["path"])
+        ).as_posix()
+        modules_by_path[resolved_relative] = item
+
+    context: dict[str, str] = {}
+    per_file_limit = 30000
+    combined_limit = 60000
 
     for relative in paths:
-        content = (repository / PurePosixPath(relative)).read_text(
-            encoding="utf-8"
-        )
-
+        source_path = repository / PurePosixPath(relative)
+        content = source_path.read_text(encoding="utf-8")
         if not content.strip():
             raise FactoryPipelineError(f"Empty source file: {relative}")
 
-        if len(content) > 30000:
-            raise FactoryPipelineError(
-                f"Source file exceeds generation limit: {relative}"
+        if len(content) <= per_file_limit:
+            context[relative] = content
+        else:
+            module_info = modules_by_path.get(relative)
+            if module_info is None:
+                raise FactoryPipelineError(
+                    f"No module metadata is available to extract targeted context from {relative}."
+                )
+            context[relative] = _build_large_module_excerpt(
+                relative=relative,
+                content=content,
+                module_info=module_info,
+                analysis=analysis,
+                candidate=candidate,
             )
 
-        context[relative] = content
+        if len(context[relative]) > per_file_limit:
+            raise FactoryPipelineError(
+                f"Targeted source context for {relative} exceeds the "
+                f"{per_file_limit}-character per-file limit "
+                f"({len(context[relative]):,} characters)."
+            )
 
-    if sum(len(value) for value in context.values()) > 60000:
-        raise FactoryPipelineError("Combined source context exceeds 60000 characters.")
+    total_characters = sum(len(value) for value in context.values())
+    if total_characters > combined_limit:
+        raise FactoryPipelineError(
+            "Targeted source context exceeds the "
+            f"{combined_limit}-character combined limit "
+            f"({total_characters:,} characters)."
+        )
 
     return context, paths
 
