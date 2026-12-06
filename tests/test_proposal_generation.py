@@ -32,6 +32,10 @@ def discovery_context():
             "click.types.Choice",
             "click.types.Hidden",
         ],
+        "class_reference_index": [
+            "click.types.Choice",
+            "click.types.Hidden",
+        ],
         "tests": {"items": []},
         "evidence_summary": {"coverage_claim": False},
     }
@@ -133,6 +137,32 @@ def test_probe_uses_package_qualified_import_path(discovery_context):
     assert probe["symbol"] == "Choice"
 
 
+def test_class_outside_compact_symbols_remains_valid_probe_target(
+    discovery_context,
+):
+    candidate = make_candidate(symbol="click.types.Hidden")
+
+    result = parse_feature_proposals(
+        response_for(candidate),
+        discovery_context,
+        candidate_count=1,
+    )
+
+    assert result[0]["absence_probes"][0]["symbol"] == "Hidden"
+
+
+def test_invalid_class_reference_index_is_rejected(discovery_context):
+    discovery_context["class_reference_index"].append(
+        "click.types.NotInSymbolIndex"
+    )
+
+    with pytest.raises(
+        FeatureProposalError,
+        match="class reference index",
+    ):
+        build_proposal_prompt(discovery_context, candidate_count=1)
+
+
 def test_invented_repository_symbol_is_rejected(discovery_context):
     response = response_for(
         make_candidate(symbol="click.types.Invented")
@@ -228,6 +258,7 @@ def test_probe_rejects_function_symbols(discovery_context):
     discovery_context["symbol_reference_index"].append(
         function_name
     )
+    # The complete class index intentionally excludes this function.
 
     candidate = make_candidate(
         symbol=function_name,
@@ -330,6 +361,7 @@ def test_prompt_contains_complete_symbol_reference_index(
 
     assert "click.types.Choice" in prompt
     assert "click.types.Hidden" in prompt
+    assert '"class_reference_index"' in prompt
     assert "Do not propose bug fixes" in prompt
     assert "independently testable" in prompt
     assert "absence_probes" in prompt

@@ -103,6 +103,15 @@ def build_discovery_context(
         if isinstance(symbol.get("qualified_name"), str)
         and symbol.get("qualified_name")
     })
+    class_reference_index = sorted({
+        symbol["qualified_name"]
+        for symbol in symbols
+        if (
+            symbol.get("kind") == "class"
+            and isinstance(symbol.get("qualified_name"), str)
+            and symbol.get("qualified_name")
+        )
+    })
 
     compact_symbols = []
 
@@ -164,6 +173,7 @@ def build_discovery_context(
         "public_api": analysis["public_api"],
         "symbols": compact_symbols,
         "symbol_reference_index": symbol_reference_index,
+        "class_reference_index": class_reference_index,
         "tests": {
             "total_identified": len(tests),
             "included": len(compact_tests),

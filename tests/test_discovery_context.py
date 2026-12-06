@@ -100,6 +100,7 @@ def test_builds_discovery_context(sample_data):
     assert result["repository"] == repository
     assert len(result["modules"]) == 1
     assert len(result["symbols"]) == 2
+    assert result["class_reference_index"] == ["demo.core.Command"]
     assert result["tests"]["total_identified"] == 2
 
 

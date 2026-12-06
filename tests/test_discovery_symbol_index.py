@@ -74,6 +74,10 @@ def test_symbol_outside_compact_limit_remains_valid():
     assert context["evidence_summary"]["included_symbols"] == 1
     assert context["evidence_summary"]["omitted_symbols"] == 1
     assert "sample.a.Second" in context["symbol_reference_index"]
+    assert context["class_reference_index"] == [
+        "sample.a.First",
+        "sample.a.Second",
+    ]
 
     candidate = {
         "id": "TEST-001",
