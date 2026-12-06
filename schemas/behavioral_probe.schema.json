@@ -93,6 +93,127 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "probe_type": {
+            "const": "method_signature_parameter"
+          }
+        },
+        "required": [
+          "probe_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scope": {
+            "const": "method_signature"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "method",
+              "parameter"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "parameter": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "probe_type": {
+            "const": "callable_signature_parameter"
+          }
+        },
+        "required": [
+          "probe_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scope": {
+            "const": "callable_signature"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "parameter"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "probe_type": {
+            "const": "format_template_token"
+          }
+        },
+        "required": [
+          "probe_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scope": {
+            "const": "allowlisted_formatter_token"
+          },
+          "target": {
+            "properties": {
+              "module": {
+                "const": "click._termui_impl"
+              },
+              "symbol": {
+                "const": "ProgressBar"
+              }
+            }
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "probe_key",
+              "method",
+              "template"
+            ],
+            "properties": {
+              "probe_key": {
+                "const": "click_progress_bar_rate"
+              },
+              "method": {
+                "const": "format_progress_line"
+              },
+              "template": {
+                "const": "%(label)s %(rate)s"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
     }
   ]
 }
