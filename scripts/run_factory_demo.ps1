@@ -45,14 +45,26 @@ Write-Host "Click input: $ClickPath"
 Write-Host "Output: $OutputPath"
 Write-Host "Pinned Click commit: $BaseCommit"
 
-if (Test-PathInside -Child $OutputPath -Parent $RepositoryRoot) {
-    throw "OutputPath must be outside the SpecMill repository."
+if (
+    $OutputPath -eq $RepositoryRoot -or
+    (Test-PathInside -Child $OutputPath -Parent $RepositoryRoot) -or
+    (Test-PathInside -Child $RepositoryRoot -Parent $OutputPath)
+) {
+    throw "OutputPath must be completely separate from the SpecMill repository."
 }
-if (Test-PathInside -Child $OutputPath -Parent $ClickPath) {
-    throw "OutputPath must be outside the Click checkout."
+if (
+    $OutputPath -eq $ClickPath -or
+    (Test-PathInside -Child $OutputPath -Parent $ClickPath) -or
+    (Test-PathInside -Child $ClickPath -Parent $OutputPath)
+) {
+    throw "OutputPath must be completely separate from the Click checkout."
 }
-if ((Test-PathInside -Child $ClickPath -Parent $RepositoryRoot) -or $ClickPath -eq $RepositoryRoot) {
-    throw "Use a separate Click checkout outside the SpecMill repository."
+if (
+    $ClickPath -eq $RepositoryRoot -or
+    (Test-PathInside -Child $ClickPath -Parent $RepositoryRoot) -or
+    (Test-PathInside -Child $RepositoryRoot -Parent $ClickPath)
+) {
+    throw "Use a separate Click checkout with no parent/child overlap with the SpecMill repository."
 }
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -87,6 +99,10 @@ if ($provider -in @("openai-compatible", "openai")) {
     }
     if ([string]::IsNullOrWhiteSpace($env:SPECMILL_MODEL)) {
         throw "SPECMILL_MODEL is required for the OpenAI-compatible provider."
+    }
+    $providerName = if ($env:SPECMILL_PROVIDER_NAME) { $env:SPECMILL_PROVIDER_NAME.Trim().ToLowerInvariant() } else { "" }
+    if ($providerName -eq "google-gemini-api" -and [string]::IsNullOrWhiteSpace($env:SPECMILL_API_KEY)) {
+        throw "SPECMILL_API_KEY must be set for the configured Google Gemini API provider."
     }
 } elseif ($provider -in @("claude-code", "claude")) {
     if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
