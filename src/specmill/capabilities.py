@@ -41,9 +41,11 @@ class CapabilityAnalyzer:
         self.symbols = []
         self.symbol_index = {}
         self.exported_names = set()
+        self.public_api_aliases = {}
 
         self._build_export_index()
         self._build_symbol_inventory()
+        self._build_public_api_alias_index()
 
     def _build_export_index(self) -> None:
         """Identify explicitly exported public API symbols."""
@@ -60,6 +62,69 @@ class CapabilityAnalyzer:
             qualified_name += f".{symbol}"
 
             self.exported_names.add(qualified_name)
+
+    def _build_public_api_alias_index(self) -> None:
+        """Map package-level public exports to their implementation symbols."""
+
+        for item in self.analysis.public_api:
+            exported_name = item.get("exported_name")
+            symbol_name = item.get("symbol")
+
+            if not (
+                isinstance(exported_name, str)
+                and exported_name
+                and isinstance(symbol_name, str)
+                and symbol_name
+            ):
+                continue
+
+            module = item.get("module") or ""
+            target = self.package_name
+
+            if module:
+                target += f".{module}"
+
+            target += f".{symbol_name}"
+            exported = f"{self.package_name}.{exported_name}"
+
+            # Only create aliases to symbols that exist in this inventory.
+            if exported != target and target in self.symbol_index:
+                self.public_api_aliases[exported] = target
+
+    def _canonicalize_qualified_name(self, qualified_name: str) -> str:
+        """Resolve public re-export names to their defining symbol paths."""
+
+        current = qualified_name
+        visited = set()
+
+        while current not in visited:
+            visited.add(current)
+
+            matches = [
+                alias
+                for alias in self.public_api_aliases
+                if (
+                    current == alias
+                    or current.startswith(f"{alias}.")
+                )
+            ]
+
+            if not matches:
+                break
+
+            # Prefer the most specific exported name for nested API paths.
+            alias = max(matches, key=len)
+            replacement = (
+                self.public_api_aliases[alias]
+                + current[len(alias):]
+            )
+
+            if replacement in visited:
+                return qualified_name
+
+            current = replacement
+
+        return current
 
     def _register_symbol(self, symbol: dict) -> None:
         """Add a symbol and index it by its qualified name."""
@@ -241,10 +306,20 @@ class CapabilityAnalyzer:
 
         if isinstance(node, ast.Name):
             if node.id in symbol_aliases:
-                return symbol_aliases[node.id], "imported_symbol"
+                return (
+                    self._canonicalize_qualified_name(
+                        symbol_aliases[node.id]
+                    ),
+                    "imported_symbol",
+                )
 
             if node.id in variable_types:
-                return variable_types[node.id], "inferred_instance"
+                return (
+                    self._canonicalize_qualified_name(
+                        variable_types[node.id]
+                    ),
+                    "inferred_instance",
+                )
 
             return None, None
 
@@ -257,20 +332,29 @@ class CapabilityAnalyzer:
         remaining = parts[1:]
 
         if root in module_aliases:
+            qualified_name = ".".join(
+                [module_aliases[root], *remaining]
+            )
             return (
-                ".".join([module_aliases[root], *remaining]),
+                self._canonicalize_qualified_name(qualified_name),
                 "module_attribute",
             )
 
         if root in symbol_aliases:
+            qualified_name = ".".join(
+                [symbol_aliases[root], *remaining]
+            )
             return (
-                ".".join([symbol_aliases[root], *remaining]),
+                self._canonicalize_qualified_name(qualified_name),
                 "symbol_attribute",
             )
 
         if root in variable_types:
+            qualified_name = ".".join(
+                [variable_types[root], *remaining]
+            )
             return (
-                ".".join([variable_types[root], *remaining]),
+                self._canonicalize_qualified_name(qualified_name),
                 "inferred_instance",
             )
 
@@ -323,8 +407,10 @@ class CapabilityAnalyzer:
                             if target_module:
                                 target += f".{target_module}"
 
-                            target += f".{alias.name}"
-                            symbol_aliases[local_name] = target
+                            target += f".{export['symbol']}"
+                            symbol_aliases[local_name] = (
+                                self._canonicalize_qualified_name(target)
+                            )
                             continue
 
                     if alias.name and alias.name.isidentifier():
