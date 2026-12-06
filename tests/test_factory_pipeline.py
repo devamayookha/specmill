@@ -46,6 +46,7 @@ def make_candidate(candidate_id, title, signature):
         "absence_probes": [
             {
                 "id": f"{candidate_id}-P001",
+                "probe_type": "constructor_keyword",
                 "module": "demo.core",
                 "symbol": "Widget",
                 "keyword": "new_option",
@@ -204,32 +205,12 @@ def test_factory_runs_candidate_through_package_qualification(
 
     def fake_absence_verification(repository_root, probes, timeout_seconds):
         absence_calls.append((Path(repository_root), probes))
-        return {
-            "schema_version": "1.0",
-            "verification_method": "isolated_runtime_constructor_probe",
-            "repository_root": str(repository_root),
-            "summary": {
-                "total_probes": len(probes),
-                "absent_at_constructor_api": len(probes),
-                "keyword_accepted": 0,
-                "inconclusive": 0,
-                "other_results": 0,
-            },
-            "behavioural_novelty_claim": False,
-            "results": [
-                {
-                    "candidate_id": probe["id"],
-                    "status": "absent_at_constructor_api",
-                    "module": probe["module"],
-                    "symbol": probe["symbol"],
-                    "keyword": probe["keyword"],
-                    "return_code": 0,
-                    "scope": "constructor_api_only",
-                    "behavioural_novelty_proven": False,
-                }
-                for probe in probes
-            ],
-        }
+        report = make_absence_report(
+            probes,
+            [make_absence_result(probe) for probe in probes],
+        )
+        report["repository_root"] = str(repository_root)
+        return report
 
     monkeypatch.setattr(
         factory, "verify_candidate_absences", fake_absence_verification
