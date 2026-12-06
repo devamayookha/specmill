@@ -289,7 +289,7 @@ def _validate_probe_payload(probe: Mapping[str, Any]) -> dict[str, Any]:
         if (
             not isinstance(parameter, str)
             or not parameter.isidentifier()
-            or keyword.iskeyword(parameter)
+            or py_keyword.iskeyword(parameter)
         ):
             raise AbsenceVerificationError("parameter must be a Python identifier.")
         normalized["parameter"] = parameter
