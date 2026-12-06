@@ -374,17 +374,14 @@ def _absence_report_passes(
     report: Mapping[str, Any],
     probes: list[Mapping[str, Any]],
 ) -> bool:
-    """Validate that every submitted probe has a matching, successful result.
+    """Validate every allowlisted probe against its exact expected result."""
 
-    The verifier currently stores the submitted probe ID in ``candidate_id``.
-    This is a historical field name; its value must still match the probe ID.
-    """
     if not isinstance(report, Mapping) or not isinstance(probes, list) or not probes:
         return False
 
     if (
-        report.get("schema_version") != "1.0"
-        or report.get("verification_method") != "isolated_runtime_constructor_probe"
+        report.get("schema_version") != "1.1"
+        or report.get("verification_method") != "allowlisted_isolated_runtime_probes"
         or report.get("behavioural_novelty_claim") is not False
     ):
         return False
@@ -398,6 +395,10 @@ def _absence_report_passes(
         "total_probes",
         "absent_at_constructor_api",
         "keyword_accepted",
+        "absent_parameter",
+        "parameter_present",
+        "absent_template_token",
+        "template_token_present",
         "inconclusive",
         "other_results",
     }
@@ -413,13 +414,32 @@ def _absence_report_passes(
             return False
         if not all(
             isinstance(probe.get(field), str) and probe.get(field)
-            for field in ("module", "symbol", "keyword")
+            for field in ("module", "symbol")
         ):
             return False
         expected_by_id[probe_id] = probe
 
     if len(results) != len(expected_by_id):
         return False
+
+    expected_success = {
+        "constructor_keyword": (
+            "absent_at_constructor_api",
+            "constructor_api_only",
+        ),
+        "method_signature_parameter": (
+            "absent_parameter",
+            "method_signature_only",
+        ),
+        "callable_signature_parameter": (
+            "absent_parameter",
+            "callable_signature_only",
+        ),
+        "format_template_token": (
+            "absent_template_token",
+            "allowlisted_formatter_token",
+        ),
+    }
 
     observed_by_id: dict[str, Mapping[str, Any]] = {}
     for result in results:
@@ -435,20 +455,49 @@ def _absence_report_passes(
             return False
 
         probe = expected_by_id[probe_id]
-        if any(
-            result.get(field) != probe.get(field)
-            for field in ("module", "symbol", "keyword")
+        probe_type = probe.get("probe_type", "constructor_keyword")
+        if (
+            not isinstance(probe_type, str)
+            or probe_type not in expected_success
         ):
             return False
 
         if (
-            result.get("status") != "absent_at_constructor_api"
-            or result.get("scope") != "constructor_api_only"
+            result.get("probe_type") != probe_type
+            or result.get("module") != probe.get("module")
+            or result.get("symbol") != probe.get("symbol")
+        ):
+            return False
+
+        expected_status, expected_scope = expected_success[probe_type]
+        if (
+            result.get("status") != expected_status
+            or result.get("scope") != expected_scope
             or type(result.get("return_code")) is not int
             or result.get("return_code") != 0
             or result.get("behavioural_novelty_proven") is not False
         ):
             return False
+
+        if probe_type == "constructor_keyword":
+            if result.get("keyword") != probe.get("keyword"):
+                return False
+        elif probe_type == "method_signature_parameter":
+            if (
+                result.get("method") != probe.get("method")
+                or result.get("parameter") != probe.get("parameter")
+            ):
+                return False
+        elif probe_type == "callable_signature_parameter":
+            if result.get("parameter") != probe.get("parameter"):
+                return False
+        elif probe_type == "format_template_token":
+            if (
+                result.get("probe_key") != probe.get("probe_key")
+                or result.get("method") != probe.get("method")
+                or result.get("template") != probe.get("template")
+            ):
+                return False
 
         observed_by_id[probe_id] = result
 
@@ -463,12 +512,35 @@ def _absence_report_passes(
         "keyword_accepted": sum(
             item.get("status") == "keyword_accepted" for item in results
         ),
+        "absent_parameter": sum(
+            item.get("status") == "absent_parameter" for item in results
+        ),
+        "parameter_present": sum(
+            item.get("status") == "parameter_present" for item in results
+        ),
+        "absent_template_token": sum(
+            item.get("status") == "absent_template_token" for item in results
+        ),
+        "template_token_present": sum(
+            item.get("status") == "template_token_present" for item in results
+        ),
         "inconclusive": sum(
-            item.get("status") == "inconclusive" for item in results
+            item.get("status") in {
+                "inconclusive",
+                "inconclusive_variadic_kwargs",
+            }
+            for item in results
         ),
         "other_results": sum(
             item.get("status") not in {
-                "absent_at_constructor_api", "keyword_accepted", "inconclusive"
+                "absent_at_constructor_api",
+                "keyword_accepted",
+                "absent_parameter",
+                "parameter_present",
+                "absent_template_token",
+                "template_token_present",
+                "inconclusive",
+                "inconclusive_variadic_kwargs",
             }
             for item in results
         ),
@@ -837,7 +909,16 @@ def run_factory_pipeline(
                 "harbor_report": harbor_report,
                 "distinctness_review": decision,
                 "absence_verification": absence_reports[candidate_id],
-                "constructor_api_absence_verified": True,
+                "runtime_absence_probes_verified": True,
+                "constructor_api_absence_verified": all(
+                    item.get("probe_type", "constructor_keyword")
+                    == "constructor_keyword"
+                    for item in candidate.get("absence_probes", [])
+                ),
+                "absence_probe_types": sorted({
+                    item.get("probe_type", "constructor_keyword")
+                    for item in candidate.get("absence_probes", [])
+                }),
                 "behavioural_novelty_proven": False,
                 "semantic_distinctness_proven": False,
             }
@@ -886,7 +967,7 @@ def run_factory_pipeline(
             "packages": str(tasks_dir),
         },
         "limitations": [
-            "Runtime absence verification establishes constructor API-level keyword absence only, not behavioural novelty.",
+            "Runtime absence verification checks only allowlisted constructor, callable/method signature, and format-template probes; it does not prove behavioural novelty.",
             "Model-assisted distinctness screening is not proof of semantic novelty.",
             "Human review of feature behaviour remains necessary.",
             "Static symbol references guide regression selection but do not prove coverage.",

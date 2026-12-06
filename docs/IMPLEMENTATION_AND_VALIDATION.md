@@ -27,7 +27,7 @@ The repository also contains five sample Harbor task packages. Their package-lev
 | Discovery context | Prepare bounded source/test evidence for candidate generation | `feature_discovery.py` |
 | Proposal generation | Ask configured provider for feature candidates; validate schema and repository references | `proposal_generation.py` |
 | Candidate evaluation | Deterministic structure checks; model-assisted semantic overlap review | `feature_discovery.py`, `factory_pipeline.py` |
-| Runtime absence probe | Attempt constructor-keyword calls in an isolated process | `absence_verification.py` |
+| Runtime absence probe | Run allowlisted constructor-keyword, method-signature, callable-signature and fixed ProgressBar format-token checks in an isolated process | `absence_verification.py` |
 | Source context | Resolve approved affected modules and constrain prompt context | `factory_pipeline.py` |
 | Regression selection | Select test references using static symbol evidence | `regression_selection.py` |
 | Implementation generation | Generate a unified reference patch and feature tests | `task_generation.py` |
@@ -116,14 +116,14 @@ The provider-agnostic architecture allows model providers to change without repl
 
 **Test separation.** Feature and regression tests are stored in separate manifests and executed separately by the task runner.
 
-**Generation constraints.** Candidate references are checked against source inventory. Source context is bounded. Generated patches and test node IDs are validated before package assembly.
+**Generation constraints.** Candidate references are checked against complete class, method and function indexes while compact source context remains bounded. Runtime probes use a small allowlist and an isolated interpreter; arbitrary model-generated code is never executed. Generated patches and test node IDs are validated before package assembly.
 
 **Harbor gate.** Only a task that passes both NOP and Oracle qualification is counted as qualified by the factory.
 
 ### Limitations
 
 1. **Adapter coverage:** Python/Click is the only implemented and demonstrated adapter.
-2. **Behavioural novelty:** the current absence verifier performs constructor-keyword probes only. A rejected constructor keyword is evidence about that constructor API, not proof that a broader feature is absent.
+2. **API-gap verification:** the absence verifier supports constructor keywords, exact method/function signature parameters, and one allowlisted Click ProgressBar format token. Signature probes treat `**kwargs` as inconclusive; malformed targets, wrong-source imports, timeouts and runtime errors do not qualify. These checks establish only a narrow API surface gap, not broader behavioural novelty.
 3. **Semantic distinctness:** model-assisted review is a useful screening step but is not a proof. Human review is still required.
 4. **Regression relevance:** static symbol references guide selection but do not prove coverage or behavioural relevance. Candidate-specific regression selection needs further improvement.
 5. **Model variability:** proposal and implementation results depend on the configured model and prompt. Retain actual run outputs and model metadata.

@@ -55,13 +55,13 @@ The factory stages are:
 4. Build a symbol inventory and static implementation-to-test references.
 5. Generate candidate feature specifications using a configured model provider.
 6. Apply deterministic structural checks and model-assisted distinctness screening.
-7. Verify constructor-keyword absence using isolated runtime probes.
+7. Verify narrowly defined API gaps with allowlisted isolated runtime probes: constructor keywords, method/callable signature parameters, and one fixed Click ProgressBar format token.
 8. Generate a reference patch and feature tests from bounded source context.
 9. Select existing regression tests using static symbol-reference evidence.
 10. Validate locally, assemble a Harbor task, and run NOP and Oracle.
 11. Record candidate outcomes, task artifacts and qualification evidence.
 
-The pipeline explicitly records that constructor-keyword absence does not establish behavioural novelty, model-assisted distinctness is not proof, and static test references do not prove coverage.
+The pipeline records that runtime probes establish only the tested constructor/signature/formatter-token gap—not broader behavioural novelty. The ProgressBar token probe is restricted to one hard-coded Click handler; no model-authored Python or shell code is executed. Model-assisted distinctness is not proof, and static test references do not prove coverage.
 
 See [Implementation and Validation](docs/IMPLEMENTATION_AND_VALIDATION.md) for module responsibilities, current scope, evidence and limitations. The earlier architecture and contract documents remain useful design history; the implementation note describes what is actually implemented.
 
@@ -181,7 +181,7 @@ Inspect per-task reports, test counts, process errors and exceptions. A reward n
 ## Limitations
 
 - Only the Python/Click adapter is implemented and demonstrated.
-- Constructor-keyword probes verify only that a tested constructor API rejects the proposed keyword; they do not establish wider behavioural novelty.
+- Runtime probes support constructor-keyword rejection, exact method/function signature inspection, and one allowlisted Click ProgressBar format-token check. These are narrow API-surface checks, not proof that a feature's wider behaviour is absent. Methods/functions with `**kwargs`, timeouts, wrong-source results, and errors are inconclusive or rejected.
 - Semantic distinctness is model-assisted and requires human review.
 - Regression selection uses static references as relevance evidence, not as proof of test coverage.
 - The five sample packages are individually Harbor-validated; end-to-end autonomous generation is a separate claim and requires a successful retained factory run.
@@ -193,7 +193,7 @@ Inspect per-task reports, test counts, process errors and exceptions. A reward n
 - `src/specmill/adapters/python.py` — Python repository adapter
 - `src/specmill/capabilities.py` — capability and test-reference analysis
 - `src/specmill/proposal_generation.py` — feature proposal prompt and validation
-- `src/specmill/absence_verification.py` — runtime constructor-keyword probes
+- `src/specmill/absence_verification.py` — allowlisted isolated runtime API probes
 - `src/specmill/task_generation.py` — reference patch and feature-test generation
 - `src/specmill/task_packager.py` — Harbor package builder
 - `src/specmill/harbor_validation.py` — Harbor NOP/Oracle qualification
