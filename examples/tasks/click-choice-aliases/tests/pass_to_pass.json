@@ -1,0 +1,9 @@
+﻿[
+  "test_types/test_Choice.py::test_choice_get_invalid_choice_message",
+  "test_options.py::test_missing_choice",
+  "test_options.py::test_case_insensitive_choice",
+  "test_options.py::test_case_insensitive_choice_returned_exactly",
+  "test_shell_completion.py::test_type_choice",
+  "test_normalization.py::test_choice_normalization",
+  "test_info_dict.py::test_parameter[Choice ParamType]"
+]

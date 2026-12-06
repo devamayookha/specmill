@@ -1,0 +1,21 @@
+[
+    "test_config_file.py::test_load_config_file",
+    "test_config_file.py::test_config_file_precedence[command-line-wins]",
+    "test_config_file.py::test_config_file_precedence[environment-wins]",
+    "test_config_file.py::test_config_file_precedence[config-file-wins]",
+    "test_config_file.py::test_config_file_precedence[default-map-fallback]",
+    "test_config_file.py::test_config_file_precedence[parameter-default-fallback]",
+    "test_config_file.py::test_config_file_explicit_none",
+    "test_config_file.py::test_config_file_falsy_values[empty-string]",
+    "test_config_file.py::test_config_file_falsy_values[zero]",
+    "test_config_file.py::test_config_file_falsy_values[false]",
+    "test_config_file.py::test_nested_command_config_sections",
+    "test_config_file.py::test_missing_nested_config_section",
+    "test_config_file.py::test_invalid_nested_config_section",
+    "test_config_file.py::test_missing_config_file",
+    "test_config_file.py::test_invalid_json_config_file",
+    "test_config_file.py::test_config_file_must_contain_json_object",
+    "test_config_file.py::test_config_file_multi_value_json_array",
+    "test_config_file.py::test_config_file_multi_value_string",
+    "test_config_file.py::test_lookup_config_distinguishes_missing_and_none"
+]

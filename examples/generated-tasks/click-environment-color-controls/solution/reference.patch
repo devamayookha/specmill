@@ -1,0 +1,40 @@
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..cd41cea 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import os
+ import typing as t
+ from threading import local
+ 
+@@ -52,16 +53,24 @@ def pop_context() -> None:
+ 
+ 
+ def resolve_color_default(color: bool | None = None) -> bool | None:
+-    """Internal helper to get the default value of the color flag.  If a
+-    value is passed it's returned unchanged, otherwise it's looked up from
+-    the current context.
++    """Get the default color setting.
++
++    An explicit argument or context value takes precedence. If neither is
++    set, a non-empty ``NO_COLOR`` disables color, then ``FORCE_COLOR`` enables
++    it. If neither variable is set, return ``None`` to use terminal detection.
+     """
+     if color is not None:
+         return color
+ 
+     ctx = get_current_context(silent=True)
+ 
+-    if ctx is not None:
++    if ctx is not None and ctx.color is not None:
+         return ctx.color
+ 
++    if os.environ.get("NO_COLOR"):
++        return False
++
++    if os.environ.get("FORCE_COLOR"):
++        return True
++
+     return None

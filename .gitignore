@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local Harbor validation artifacts
+artifacts/
+
+# Local Harbor environment and job results
+.venv-harbor/
+jobs/
