@@ -1,0 +1,14 @@
+[
+    "test_default_command.py::test_default_command_runs_without_arguments",
+    "test_default_command.py::test_default_command_receives_positional_arguments",
+    "test_default_command.py::test_default_command_receives_unknown_options",
+    "test_default_command.py::test_explicit_subcommand_takes_precedence",
+    "test_default_command.py::test_group_options_and_default_command_options",
+    "test_default_command.py::test_group_and_result_callbacks_are_preserved",
+    "test_default_command.py::test_nested_groups_can_have_default_commands",
+    "test_default_command.py::test_unknown_positional_token_goes_to_default_command",
+    "test_default_command.py::test_invalid_default_command_is_reported",
+    "test_default_command.py::test_explicit_no_args_is_help_is_respected",
+    "test_default_command.py::test_default_command_is_incompatible_with_chain_mode",
+    "test_default_command.py::test_empty_default_command_is_rejected"
+]

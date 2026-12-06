@@ -1,0 +1,7 @@
+[
+  "test_color_environment.py::test_force_color_enables_color_without_tty",
+  "test_color_environment.py::test_force_color_zero_still_enables_color",
+  "test_color_environment.py::test_no_color_disables_color_on_tty",
+  "test_color_environment.py::test_no_color_takes_precedence_over_force_color",
+  "test_color_environment.py::test_cli_runner_force_color"
+]

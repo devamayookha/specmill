@@ -1,0 +1,10 @@
+[
+  "test_types/test_Choice_aliases.py::test_alias_resolves_to_canonical_choice",
+  "test_types/test_Choice_aliases.py::test_canonical_choices_remain_supported",
+  "test_types/test_Choice_aliases.py::test_alias_respects_case_insensitive_mode",
+  "test_types/test_Choice_aliases.py::test_alias_respects_context_token_normalization",
+  "test_types/test_Choice_aliases.py::test_shell_completion_includes_aliases",
+  "test_types/test_Choice_aliases.py::test_alias_target_must_be_an_existing_choice",
+  "test_types/test_Choice_aliases.py::test_alias_cannot_conflict_with_canonical_choice",
+  "test_types/test_Choice_aliases.py::test_case_insensitive_alias_conflicts_are_rejected"
+]

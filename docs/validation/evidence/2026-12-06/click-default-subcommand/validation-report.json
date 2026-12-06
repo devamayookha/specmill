@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.1",
+  "task_dir": "C:\\Users\\B R Devamayookha\\specmill\\examples\\generated-tasks\\click-default-subcommand",
+  "task_package": {
+    "task_name": "specmill/click-default-subcommand",
+    "repository": "https://github.com/pallets/click",
+    "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "feature_test_count": 12,
+    "regression_test_count": 9,
+    "feature_node_ids": [
+      "test_default_command.py::test_default_command_runs_without_arguments",
+      "test_default_command.py::test_default_command_receives_positional_arguments",
+      "test_default_command.py::test_default_command_receives_unknown_options",
+      "test_default_command.py::test_explicit_subcommand_takes_precedence",
+      "test_default_command.py::test_group_options_and_default_command_options",
+      "test_default_command.py::test_group_and_result_callbacks_are_preserved",
+      "test_default_command.py::test_nested_groups_can_have_default_commands",
+      "test_default_command.py::test_unknown_positional_token_goes_to_default_command",
+      "test_default_command.py::test_invalid_default_command_is_reported",
+      "test_default_command.py::test_explicit_no_args_is_help_is_respected",
+      "test_default_command.py::test_default_command_is_incompatible_with_chain_mode",
+      "test_default_command.py::test_empty_default_command_is_rejected"
+    ],
+    "regression_node_ids": [
+      "test_default_command.py::test_missing_command_behavior_is_unchanged_without_default",
+      "test_basic.py::test_basic_functionality",
+      "test_basic.py::test_basic_group",
+      "test_commands.py::test_invoked_subcommand",
+      "test_chain.py::test_basic_chaining",
+      "test_chain.py::test_chaining_with_arguments",
+      "test_shell_completion.py::test_command",
+      "test_shell_completion.py::test_group",
+      "test_arguments.py::test_nargs_star"
+    ]
+  },
+  "harbor_executable": "C:\\Users\\B R Devamayookha\\specmill\\.venv\\Scripts\\harbor.exe",
+  "harbor_version_requirement": "0.25.x",
+  "validation_matrix": {
+    "nop": {
+      "agent": "nop",
+      "process_exit_code": 0,
+      "completed_trials": 1,
+      "errored_trials": 0,
+      "job_reward": 0.0,
+      "trial_reward": 0.0,
+      "expected_reward": 0.0,
+      "regression": {
+        "exit_code": 0,
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skipped": 0
+      },
+      "feature": {
+        "exit_code": 1,
+        "total": 12,
+        "passed": 0,
+        "failed": 12,
+        "skipped": 0
+      },
+      "checks": {
+        "harbor_process_completed": true,
+        "one_trial_completed": true,
+        "no_errored_trials": true,
+        "regression_suite_passed": true,
+        "feature_suite_met_expectation": true,
+        "job_trial_rewards_match_expectation": true,
+        "test_counts_match_manifests": true,
+        "agent_identity_matches": true
+      },
+      "status": "PASS",
+      "job_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\nop\\specmill-nop\\result.json",
+      "trial_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\nop\\specmill-nop\\click-default-subcommand__TGXmUBz\\result.json",
+      "verifier_directory": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\nop\\specmill-nop\\click-default-subcommand__TGXmUBz\\verifier",
+      "process_log": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\nop\\harbor-process.log"
+    },
+    "oracle": {
+      "agent": "oracle",
+      "process_exit_code": 0,
+      "completed_trials": 1,
+      "errored_trials": 0,
+      "job_reward": 1.0,
+      "trial_reward": 1.0,
+      "expected_reward": 1.0,
+      "regression": {
+        "exit_code": 0,
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skipped": 0
+      },
+      "feature": {
+        "exit_code": 0,
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skipped": 0
+      },
+      "checks": {
+        "harbor_process_completed": true,
+        "one_trial_completed": true,
+        "no_errored_trials": true,
+        "regression_suite_passed": true,
+        "feature_suite_met_expectation": true,
+        "job_trial_rewards_match_expectation": true,
+        "test_counts_match_manifests": true,
+        "agent_identity_matches": true
+      },
+      "status": "PASS",
+      "job_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\oracle\\specmill-oracle\\result.json",
+      "trial_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\oracle\\specmill-oracle\\click-default-subcommand__UteQ93q\\result.json",
+      "verifier_directory": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\oracle\\specmill-oracle\\click-default-subcommand__UteQ93q\\verifier",
+      "process_log": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\oracle\\harbor-process.log"
+    }
+  },
+  "status": "PASS",
+  "qualified": true,
+  "qualification_rule": {
+    "nop": "reward 0.0; all regression tests pass; all feature tests fail",
+    "oracle": "reward 1.0; all regression tests pass; all feature tests pass"
+  },
+  "report_path": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-default-subcommand\\validation-report.json"
+}
