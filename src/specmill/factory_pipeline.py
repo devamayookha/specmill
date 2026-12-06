@@ -456,7 +456,10 @@ def _absence_report_passes(
 
         probe = expected_by_id[probe_id]
         probe_type = probe.get("probe_type", "constructor_keyword")
-        if probe_type not in expected_success:
+        if (
+            not isinstance(probe_type, str)
+            or probe_type not in expected_success
+        ):
             return False
 
         if (
