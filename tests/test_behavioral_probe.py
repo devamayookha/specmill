@@ -38,6 +38,42 @@ def standalone(existing=None):
         encoding="utf-8",
     )
 
+    # Create an isolated Click package for the formatter probe.
+    click_package = tmp_path / "src" / "click"
+    click_package.mkdir(parents=True)
+
+    (click_package / "__init__.py").write_text(
+        "",
+        encoding="utf-8",
+    )
+
+    (click_package / "_termui_impl.py").write_text(
+        """
+class ProgressBar:
+    def __init__(
+        self,
+        iterable=None,
+        length=0,
+        bar_template="%(label)s %(bar)s",
+        file=None,
+        show_eta=False,
+    ):
+        self.iterable = iterable
+        self.length = length
+        self.bar_template = bar_template
+        self.file = file
+        self.show_eta = show_eta
+
+    def format_progress_line(self):
+        return self.bar_template % {
+            "label": "",
+            "bar": "",
+            "info": "",
+        }
+""",
+        encoding="utf-8",
+    )
+
     return tmp_path
 
 
