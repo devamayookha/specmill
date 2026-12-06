@@ -53,10 +53,13 @@ def select_regression_tests(
     inventory: Mapping[str, Any],
     max_tests: int = 15,
 ) -> dict[str, Any]:
-    """Select tests related to the candidate's affected symbols/modules.
+    """Select tests with direct static references to candidate API symbols.
 
+    Same-module references are returned as contextual candidates only. They
+    are never packaged as regression tests because module proximity alone is
+    not sufficient evidence that a test exercises the proposed behaviour.
     Static references are relevance evidence, not test coverage proof.
-    Candidates without identifiable existing regression tests fail closed.
+    Candidates without direct symbol-linked tests fail closed.
     """
 
     if max_tests < 1:
@@ -83,6 +86,12 @@ def select_regression_tests(
     if not isinstance(related, list) or not related:
         raise RegressionSelectionError("Candidate has no related symbols.")
 
+    if not all(isinstance(item, str) and item for item in affected):
+        raise RegressionSelectionError("Candidate affected_modules must contain strings.")
+
+    if not all(isinstance(item, str) and item for item in related):
+        raise RegressionSelectionError("Candidate related_symbols must contain strings.")
+
     modules = analysis.get("modules", [])
     symbols = inventory.get("symbols", [])
     tests = inventory.get("tests", [])
@@ -90,6 +99,8 @@ def select_regression_tests(
     if not all(isinstance(items, list) for items in (modules, symbols, tests)):
         raise RegressionSelectionError("Repository inventory has invalid list fields.")
 
+    # Resolve affected module identifiers to source paths. These paths are
+    # used only to report weak contextual matches, never to select tests.
     module_paths = set()
 
     for module in modules:
@@ -103,7 +114,7 @@ def select_regression_tests(
             if isinstance(path, str):
                 module_paths.add(path)
 
-    # Map candidate symbols to their implementation source paths.
+    # Map known symbols to implementation source paths for contextual review.
     symbol_paths: dict[str, str] = {}
 
     for symbol in symbols:
@@ -115,17 +126,12 @@ def select_regression_tests(
 
         if isinstance(qualified, str) and isinstance(source_path, str):
             symbol_paths[qualified] = source_path
-
-            for candidate_symbol in related:
-                if (
-                    isinstance(candidate_symbol, str)
-                    and _symbol_matches(candidate_symbol, qualified)
-                ):
-                    module_paths.add(source_path)
+            if any(_symbol_matches(candidate_symbol, qualified) for candidate_symbol in related):
+                module_paths.add(source_path)
 
     candidate_symbols = set(related)
-
     selected = []
+    contextual_candidates = []
 
     for record in tests:
         if not isinstance(record, Mapping):
@@ -148,8 +154,8 @@ def select_regression_tests(
         if not isinstance(references, list):
             continue
 
-        score = 0
         matched_symbols = []
+        contextual_symbols = []
 
         for reference in references:
             if not isinstance(reference, Mapping):
@@ -163,16 +169,16 @@ def select_regression_tests(
                 _symbol_matches(candidate_symbol, qualified)
                 for candidate_symbol in candidate_symbols
             ):
-                score += 10
                 matched_symbols.append(qualified)
                 continue
 
             source_path = symbol_paths.get(qualified)
             if source_path and source_path in module_paths:
-                score += 2
-                matched_symbols.append(qualified)
+                contextual_symbols.append(qualified)
 
-        if score == 0:
+        # Neither an unrelated test nor a weak same-module match is promoted
+        # to a regression test. Keep the latter visible for human review.
+        if not matched_symbols and not contextual_symbols:
             continue
 
         source_file = repository / PurePosixPath(relative_path)
@@ -182,7 +188,6 @@ def select_regression_tests(
                 f"Inventory references a missing test file: {relative_path}"
             )
 
-        # Verify that the named function still exists in the source.
         try:
             tree = ast.parse(source_file.read_text(encoding="utf-8"))
         except (OSError, SyntaxError, UnicodeDecodeError) as exc:
@@ -202,7 +207,6 @@ def select_regression_tests(
                 f"{relative_path}::{test_name}"
             )
 
-        # Inventory IDs append a source line for traceability.
         if isinstance(test_id, str) and "@" in test_id:
             recorded_name = test_id.split("::", 1)[-1].split("@", 1)[0]
             if recorded_name != test_name:
@@ -210,13 +214,26 @@ def select_regression_tests(
                     f"Inventory test ID mismatch: {test_id}"
                 )
 
-        selected.append({
-            "node_id": f"{relative_path}::{test_name}",
-            "source_path": relative_path,
-            "test_name": test_name,
-            "relevance_score": score,
-            "matched_symbols": sorted(set(matched_symbols)),
-        })
+        node_id = f"{relative_path}::{test_name}"
+
+        if matched_symbols:
+            selected.append({
+                "node_id": node_id,
+                "source_path": relative_path,
+                "test_name": test_name,
+                "relevance_score": 10 * len(set(matched_symbols)),
+                "match_type": "direct_symbol_reference",
+                "matched_symbols": sorted(set(matched_symbols)),
+            })
+        else:
+            contextual_candidates.append({
+                "node_id": node_id,
+                "source_path": relative_path,
+                "test_name": test_name,
+                "match_type": "same_affected_module_context_only",
+                "matched_symbols": sorted(set(contextual_symbols)),
+                "packaged_as_regression": False,
+            })
 
     selected.sort(
         key=lambda item: (
@@ -225,13 +242,23 @@ def select_regression_tests(
             item["test_name"],
         )
     )
+    contextual_candidates.sort(
+        key=lambda item: (item["source_path"], item["test_name"])
+    )
 
     selected = selected[:max_tests]
+    contextual_candidates = contextual_candidates[:max_tests]
 
     if not selected:
+        if contextual_candidates:
+            reason = (
+                "Only same-module contextual references were found; no direct "
+                "symbol-linked regression tests are available."
+            )
+        else:
+            reason = "No existing regression tests could be linked to this candidate."
         raise RegressionSelectionError(
-            "No existing regression tests could be linked to this candidate. "
-            "The candidate cannot be packaged safely."
+            f"{reason} The candidate cannot be packaged safely."
         )
 
     regression_files = {}
@@ -271,6 +298,7 @@ def select_regression_tests(
         "regression_tests": regression_files,
         "support_files": support_files,
         "selected_tests": selected,
-        "selection_method": "static_symbol_reference_relevance",
+        "contextual_candidates": contextual_candidates,
+        "selection_method": "direct_symbol_reference_only",
         "coverage_claim": False,
     }
