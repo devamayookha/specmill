@@ -1,0 +1,73 @@
+{
+    "Project":  "SpecMill",
+    "BaselineRepository":  "pallets/click",
+    "BaselineCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "HarborVersion":  "0.25.0",
+    "ValidationDate":  "2026-12-06",
+    "TotalTasks":  5,
+    "QualifiedTasks":  5,
+    "TotalNOPRuns":  5,
+    "TotalOracleRuns":  5,
+    "Results":  [
+                    {
+                        "Task":  "click-choice-aliases-rebuilt",
+                        "BaseCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+                        "FeatureTests":  8,
+                        "RegressionTests":  7,
+                        "NOPStatus":  "PASS",
+                        "NOPReward":  0.0,
+                        "OracleStatus":  "PASS",
+                        "OracleReward":  1.0,
+                        "Qualified":  true,
+                        "ReportSHA256":  "CB47F2EAF74DD06CB40E541AB66644675F7D12CDF97A8DD026B2C88AA62C7D2F"
+                    },
+                    {
+                        "Task":  "click-config-file-source",
+                        "BaseCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+                        "FeatureTests":  19,
+                        "RegressionTests":  9,
+                        "NOPStatus":  "PASS",
+                        "NOPReward":  0.0,
+                        "OracleStatus":  "PASS",
+                        "OracleReward":  1.0,
+                        "Qualified":  true,
+                        "ReportSHA256":  "35AAA1B27D61F4C0AE0D1007E322E59E0472AA0EF4CE5874A50B3494AA62106A"
+                    },
+                    {
+                        "Task":  "click-default-subcommand",
+                        "BaseCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+                        "FeatureTests":  12,
+                        "RegressionTests":  9,
+                        "NOPStatus":  "PASS",
+                        "NOPReward":  0.0,
+                        "OracleStatus":  "PASS",
+                        "OracleReward":  1.0,
+                        "Qualified":  true,
+                        "ReportSHA256":  "9AB314D716617F0741CB78311AD063E59397C4EC3314F70D50198EE02F96EB4A"
+                    },
+                    {
+                        "Task":  "click-environment-color-controls",
+                        "BaseCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+                        "FeatureTests":  5,
+                        "RegressionTests":  10,
+                        "NOPStatus":  "PASS",
+                        "NOPReward":  0.0,
+                        "OracleStatus":  "PASS",
+                        "OracleReward":  1.0,
+                        "Qualified":  true,
+                        "ReportSHA256":  "A95287778DC0DC716678FCD991C1C12ED7419290905D4FFAE8E69B45A0A0674F"
+                    },
+                    {
+                        "Task":  "click-response-file-expansion",
+                        "BaseCommit":  "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+                        "FeatureTests":  21,
+                        "RegressionTests":  9,
+                        "NOPStatus":  "PASS",
+                        "NOPReward":  0.0,
+                        "OracleStatus":  "PASS",
+                        "OracleReward":  1.0,
+                        "Qualified":  true,
+                        "ReportSHA256":  "C99C9B2A099BC9C5C7275DD3A5F883A7B07A539313F38E6B48A197DDE0AA0656"
+                    }
+                ]
+}

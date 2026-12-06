@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.1",
+  "task_dir": "C:\\Users\\B R Devamayookha\\specmill\\examples\\generated-tasks\\click-environment-color-controls",
+  "task_package": {
+    "task_name": "specmill/click-environment-color-controls",
+    "repository": "https://github.com/pallets/click",
+    "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "feature_test_count": 5,
+    "regression_test_count": 10,
+    "feature_node_ids": [
+      "test_color_environment.py::test_force_color_enables_color_without_tty",
+      "test_color_environment.py::test_force_color_zero_still_enables_color",
+      "test_color_environment.py::test_no_color_disables_color_on_tty",
+      "test_color_environment.py::test_no_color_takes_precedence_over_force_color",
+      "test_color_environment.py::test_cli_runner_force_color"
+    ],
+    "regression_node_ids": [
+      "test_color_environment.py::test_empty_color_variables_use_tty_detection",
+      "test_color_environment.py::test_empty_color_variables_fall_back_to_non_tty",
+      "test_color_environment.py::test_explicit_color_true_overrides_environment",
+      "test_color_environment.py::test_explicit_color_false_overrides_environment",
+      "test_color_environment.py::test_explicit_context_color_true_overrides_environment",
+      "test_color_environment.py::test_explicit_context_color_false_overrides_environment",
+      "test_color_environment.py::test_cli_runner_no_color_over_force_color",
+      "test_echo.py::test_echo",
+      "test_echo.py::test_echo_custom_file",
+      "test_echo.py::test_echo_no_streams"
+    ]
+  },
+  "harbor_executable": "C:\\Users\\B R Devamayookha\\specmill\\.venv\\Scripts\\harbor.exe",
+  "harbor_version_requirement": "0.25.x",
+  "validation_matrix": {
+    "nop": {
+      "agent": "nop",
+      "process_exit_code": 0,
+      "completed_trials": 1,
+      "errored_trials": 0,
+      "job_reward": 0.0,
+      "trial_reward": 0.0,
+      "expected_reward": 0.0,
+      "regression": {
+        "exit_code": 0,
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0
+      },
+      "feature": {
+        "exit_code": 1,
+        "total": 5,
+        "passed": 0,
+        "failed": 5,
+        "skipped": 0
+      },
+      "checks": {
+        "harbor_process_completed": true,
+        "one_trial_completed": true,
+        "no_errored_trials": true,
+        "regression_suite_passed": true,
+        "feature_suite_met_expectation": true,
+        "job_trial_rewards_match_expectation": true,
+        "test_counts_match_manifests": true,
+        "agent_identity_matches": true
+      },
+      "status": "PASS",
+      "job_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\nop\\specmill-nop\\result.json",
+      "trial_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\nop\\specmill-nop\\click-environment-color-controls__kYzEwcz\\result.json",
+      "verifier_directory": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\nop\\specmill-nop\\click-environment-color-controls__kYzEwcz\\verifier",
+      "process_log": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\nop\\harbor-process.log"
+    },
+    "oracle": {
+      "agent": "oracle",
+      "process_exit_code": 0,
+      "completed_trials": 1,
+      "errored_trials": 0,
+      "job_reward": 1.0,
+      "trial_reward": 1.0,
+      "expected_reward": 1.0,
+      "regression": {
+        "exit_code": 0,
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0
+      },
+      "feature": {
+        "exit_code": 0,
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0
+      },
+      "checks": {
+        "harbor_process_completed": true,
+        "one_trial_completed": true,
+        "no_errored_trials": true,
+        "regression_suite_passed": true,
+        "feature_suite_met_expectation": true,
+        "job_trial_rewards_match_expectation": true,
+        "test_counts_match_manifests": true,
+        "agent_identity_matches": true
+      },
+      "status": "PASS",
+      "job_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\oracle\\specmill-oracle\\result.json",
+      "trial_result_file": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\oracle\\specmill-oracle\\click-environment-color-controls__6NtP848\\result.json",
+      "verifier_directory": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\oracle\\specmill-oracle\\click-environment-color-controls__6NtP848\\verifier",
+      "process_log": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\oracle\\harbor-process.log"
+    }
+  },
+  "status": "PASS",
+  "qualified": true,
+  "qualification_rule": {
+    "nop": "reward 0.0; all regression tests pass; all feature tests fail",
+    "oracle": "reward 1.0; all regression tests pass; all feature tests pass"
+  },
+  "report_path": "C:\\Users\\B R Devamayookha\\specmill-harbor-revalidation-20261206\\click-environment-color-controls\\validation-report.json"
+}
