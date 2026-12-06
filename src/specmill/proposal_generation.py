@@ -147,6 +147,65 @@ def _class_references(
 
     return classes
 
+
+def _kind_references(
+    symbols: list[Any],
+    symbol_references: set[str],
+    reference_index: Any,
+    expected_kind: str,
+    label: str,
+) -> set[str]:
+    """Validate a complete function or method reference index."""
+
+    if reference_index is None:
+        reference_index = [
+            item.get("qualified_name")
+            for item in symbols
+            if (
+                isinstance(item, Mapping)
+                and item.get("kind") == expected_kind
+            )
+        ]
+
+    if (
+        not isinstance(reference_index, list)
+        or not all(isinstance(value, str) and value for value in reference_index)
+    ):
+        raise FeatureProposalError(f"Invalid {label} reference index.")
+
+    references = set(reference_index)
+
+    if not references.issubset(symbol_references):
+        raise FeatureProposalError(
+            f"{label.capitalize()} reference index contains symbols "
+            "absent from the full symbol index."
+        )
+
+    compact_kinds = {
+        item.get("qualified_name"): item.get("kind")
+        for item in symbols
+        if (
+            isinstance(item, Mapping)
+            and isinstance(item.get("qualified_name"), str)
+        )
+    }
+    wrong_kinds = {
+        qualified_name
+        for qualified_name in references
+        if (
+            qualified_name in compact_kinds
+            and compact_kinds[qualified_name] != expected_kind
+        )
+    }
+
+    if wrong_kinds:
+        raise FeatureProposalError(
+            f"{label.capitalize()} reference index identifies wrong symbol kinds: "
+            + ", ".join(sorted(wrong_kinds))
+        )
+
+    return references
+
 def build_proposal_prompt(
     discovery_context: Mapping[str, Any],
     candidate_count: int = 10,
@@ -162,6 +221,8 @@ def build_proposal_prompt(
     symbols = discovery_context.get("symbols")
     symbol_index = discovery_context.get("symbol_reference_index")
     class_index = discovery_context.get("class_reference_index")
+    method_index = discovery_context.get("method_reference_index")
+    function_index = discovery_context.get("function_reference_index")
 
     if not isinstance(modules, list) or not isinstance(symbols, list):
         raise FeatureProposalError(
@@ -193,6 +254,24 @@ def build_proposal_prompt(
             class_index=class_index,
         )
     )
+    method_references = sorted(
+        _kind_references(
+            symbols=symbols,
+            symbol_references=set(symbol_references),
+            reference_index=method_index,
+            expected_kind="method",
+            label="method",
+        )
+    )
+    function_references = sorted(
+        _kind_references(
+            symbols=symbols,
+            symbol_references=set(symbol_references),
+            reference_index=function_index,
+            expected_kind="function",
+            label="function",
+        )
+    )
 
     tests = discovery_context.get("tests", {})
     test_items = tests.get("items", []) if isinstance(tests, Mapping) else []
@@ -204,6 +283,8 @@ def build_proposal_prompt(
         "symbols": symbols,
         "symbol_reference_index": symbol_references,
         "class_reference_index": class_references,
+        "method_reference_index": method_references,
+        "function_reference_index": function_references,
         "tests": test_items,
         "evidence_summary": discovery_context.get(
             "evidence_summary", {}
@@ -243,12 +324,12 @@ ABSENCE VERIFICATION REQUIREMENTS:
     callable_signature_parameter, or format_template_token.
 16. A constructor_keyword probe must target a class in class_reference_index,
     use a related_symbols entry, and include the proposed keyword in kwargs.
-17. A method_signature_parameter probe must target a related class and a
-    related method, and name the parameter to inspect. Do not claim absence
-    when the method uses **kwargs; that result is inconclusive.
-18. A callable_signature_parameter probe must target a related repository
-    function and name the explicit parameter to inspect. Do not claim absence
-    when the function uses **kwargs; that result is inconclusive.
+17. A method_signature_parameter probe must target a class in
+    class_reference_index and a method in method_reference_index, with both
+    names in related_symbols.
+18. A callable_signature_parameter probe must target a function in
+    function_reference_index that also appears in related_symbols. Do not
+    claim absence when a method or function uses **kwargs; that is inconclusive.
 19. The only supported format_template_token probe is probe_key
     "click_progress_bar_rate", targeting click._termui_impl.ProgressBar.
     The runtime uses a fixed, allowlisted template and method; do not provide
@@ -354,6 +435,8 @@ def _validate_absence_probes(
     valid_modules: set[str],
     valid_classes: set[str] | None = None,
     valid_symbols: set[str] | None = None,
+    valid_methods: set[str] | None = None,
+    valid_functions: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Validate and assign IDs to allowlisted runtime absence probes."""
 
@@ -485,6 +568,7 @@ def _validate_absence_probes(
                 qualified_symbol not in (valid_classes or set())
                 or qualified_method not in related_symbols
                 or (valid_symbols is not None and qualified_method not in valid_symbols)
+                or (valid_methods is not None and qualified_method not in valid_methods)
             ):
                 raise FeatureProposalError(
                     f"Proposal {candidate_index}, probe {probe_index} "
@@ -506,6 +590,7 @@ def _validate_absence_probes(
             if (
                 qualified_symbol not in related_symbols
                 or (valid_symbols is not None and qualified_symbol not in valid_symbols)
+                or (valid_functions is not None and qualified_symbol not in valid_functions)
             ):
                 raise FeatureProposalError(
                     f"Proposal {candidate_index}, probe {probe_index} "
@@ -641,6 +726,20 @@ def parse_feature_proposals(
         symbol_references=valid_symbols,
         class_index=class_index,
     )
+    valid_methods = _kind_references(
+        symbols=symbols,
+        symbol_references=valid_symbols,
+        reference_index=discovery_context.get("method_reference_index"),
+        expected_kind="method",
+        label="method",
+    )
+    valid_functions = _kind_references(
+        symbols=symbols,
+        symbol_references=valid_symbols,
+        reference_index=discovery_context.get("function_reference_index"),
+        expected_kind="function",
+        label="function",
+    )
 
     valid_modules_and_paths = valid_modules | module_paths
 
@@ -729,6 +828,8 @@ def parse_feature_proposals(
             valid_modules=valid_modules,
             valid_classes=valid_classes,
             valid_symbols=valid_symbols,
+            valid_methods=valid_methods,
+            valid_functions=valid_functions,
         )
 
         validated.append(result)
